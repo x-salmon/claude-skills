@@ -5,12 +5,13 @@ from typing import List, Optional
 from gamelog.model import (
     CLOCK_NONE, KIND_CRASH, KIND_ERROR, KIND_EXCEPTION, KIND_SESSION, KIND_WARNING, LinePrefix, Match, SourceSpec,
 )
-from gamelog.profiles.base import GameProfile, clean
+from gamelog.profiles.base import GameProfile, clean, tod_ms
 
 ENGINE_RE = re.compile(r"^Initialize engine version: (\S+)")
 EXC_RE = re.compile(r"^(?:[A-Za-z_][\w]*\.)*[A-Z]\w*Exception\b(?=[:\s(]|$)")
 FRAME_RE = re.compile(r"^(\s+at |\(Filename:|\s+--- End of|[\w.`<>+]+:[\w.<>+`]+ ?\(.*\)$|\s+\.\.\. )")
 # Many games wrap Debug.Log: "[16:33:33] [0] [1.93] [Exception] [Unity | Error] msg" or "[Error  : Source] msg".
+LEAD_TIME_RE = re.compile(r"^\[(\d{1,2}):(\d{2}):(\d{2})(?:[.,:](\d{1,3}))?\]\s*")
 BRACKET_LEVEL_RE = re.compile(
     r"\[(?:[^\]|]*\|\s*)?(Exception|Error|Fatal|Assert|Warning|Warn)\s*(?:[:|][^\]]*)?\]", re.I)
 CRASH_RE = re.compile(r"^(?:Crash!!!|Caught fatal signal|Unhandled Exception:|=* ?Unity crash|Fatal Error)", re.I)
@@ -43,6 +44,11 @@ class UnityProfile(GameProfile):
         line = clean(line)
         if not line.strip() or FRAME_RE.match(line):
             return None
+        t = LEAD_TIME_RE.match(line)
+        if t:
+            h, mi, s, ms = t.groups()
+            if int(h) < 24 and int(mi) < 60 and int(s) < 60:
+                return LinePrefix("", line[t.end():], tod_ms(h, mi, s, ms or "0"))
         return LinePrefix("", line)
 
     def match(self, spec, level: str, message: str) -> Optional[Match]:

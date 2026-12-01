@@ -32,7 +32,7 @@ def _family(kind: str) -> str:
 
 def _signature(e: dict) -> tuple:
     trace = (e.get("detail") or {}).get("trace") or []
-    return _family(e["kind"]), normalize(e["message"])[:200], normalize(trace[0])[:120] if trace else "", e["mod"]
+    return _family(e["kind"]), normalize(e["message"])[:200], e["mod"]
 
 
 def _run_verdict(run: dict, evs: list) -> dict:
@@ -114,9 +114,12 @@ def _group(events: list, verdicts: dict) -> list:
                 "mod_reason": d.get("mod_reason", ""), "count": 0, "first_ts": e["ts"], "last_ts": e["ts"],
                 "first_line": e["line"], "last_line": e["line"], "sources": [], "sessions": [],
                 "trace": (d.get("trace") or [])[:TRACE_SAMPLE], "benign_note": d.get("note", "") if e["benign"] else "",
-                "final": False, "first_epoch": e["epoch_ms"] if e["epoch_ms"] is not None else 0,
+                "final": False, "call_sites": [], "first_epoch": e["epoch_ms"] if e["epoch_ms"] is not None else 0,
                 "last_epoch": e["epoch_ms"] if e["epoch_ms"] is not None else 0}
         g["count"] += 1
+        site = ((d.get("trace") or [""])[0] or "")[:160]
+        if site and site not in g["call_sites"] and len(g["call_sites"]) < 50:
+            g["call_sites"].append(site)
         g["last_ts"], g["last_line"] = e["ts"] or g["last_ts"], e["line"]
         if e["epoch_ms"] is not None:
             g["last_epoch"] = e["epoch_ms"]
@@ -187,6 +190,9 @@ def render_markdown(t: dict) -> str:
             out.append("- x%d %s first %s%s: %s" % (g["count"], g["kind"], g["first_ts"] or "line %d" % g["first_line"],
                                                     mod, md_text(g["message"])))
             out.append("  - Why: " + g["reason"])
+            if len(g.get("call_sites") or []) > 1:
+                out.append("  - From %d places in the code, e.g. %s" % (
+                    len(g["call_sites"]), ", ".join(md_text(c, 80) for c in g["call_sites"][:3])))
             if verdict == LIKELY and g["trace"]:
                 out.append("  - Trace: " + md_text(" | ".join(g["trace"][:3]), 240))
         out.append("")

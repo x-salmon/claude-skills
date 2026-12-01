@@ -218,3 +218,10 @@ def test_second_precision_logs_do_not_gain_invented_milliseconds():
     anchor = clock.Anchor(kind="mtime", epoch_ms=1_700_000_000_646, line=None)
     shift = clock.shift_for(anchor, newest_log_ms=43_200_000, line_log_ms=None)
     assert (43_200_000 + shift) % 1000 == 0
+
+
+def test_unity_leading_time_of_day_is_read():
+    from gamelog.profiles import get_profile
+    unity = get_profile("unity")
+    p = unity.split_line(unity.sources()[0], "[16:33:33] [0] [1.93] [Exception] [Unity | Error] boom")
+    assert p.tod_ms == ((16 * 60 + 33) * 60 + 33) * 1000 and p.message.startswith("[0]")

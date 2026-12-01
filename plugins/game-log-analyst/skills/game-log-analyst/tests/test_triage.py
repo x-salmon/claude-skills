@@ -126,3 +126,13 @@ def test_huge_log_keeps_its_last_errors_and_says_what_was_skipped(tmp_path, monk
     result = triage.build_triage(events, [run], UTC)
     assert result["logs"][0]["verdict"] == "possible_crash"
     assert "counted but not analysed" in triage.render_markdown(result)
+
+
+def test_same_error_from_different_code_paths_is_one_group(tmp_path):
+    from gamelog.triage import _group
+    base = {"kind": "exception", "level": "error", "message": "NullReferenceException: x", "mod": "",
+            "ts": None, "line": 1, "epoch_ms": None, "source": "a.log", "session": 0, "benign": False}
+    events = [dict(base, line=1, detail={"trace": ["at Game.A ()"]}),
+              dict(base, line=9, detail={"trace": ["at Game.B ()"]})]
+    groups = _group(events, {"a.log": {"verdict": "none_detected"}})
+    assert len(groups) == 1 and groups[0]["count"] == 2 and len(groups[0]["call_sites"]) == 2
