@@ -20,6 +20,7 @@ out.*
 | Check printability | `check_part.py`: closed solid, bed fit (Neptune 4 Max by default), bed contact, wall/feature thickness, narrow gaps, overhangs and bridges, each with coordinates |
 | Check fit | `check_fit.py`: overlap volume, touching faces and tight spots between mating parts exported in place |
 | See inside | `section_view.py`: 2D cuts on a mm grid, with several parts overlaid |
+| Slice | `slice_check.py`: slices with Cura's own engine and your Cura printer profile (nozzle, material, quality, your changes) for print time, grams, and where support really goes |
 | Export | `export_stl.py`: one STL per entry in the file's `part` selector, in print orientation (or assembled, for fit checks) |
 
 ![Cross-section of box and lid through Y = 50](examples/sliding-lid-box/preview/box_lid_section_y50.png)
@@ -44,6 +45,11 @@ numbers: "closest approach 0.30 mm, no overlap".*
 
    That installs trimesh, numpy, scipy, rtree, manifold3d (boolean overlap volume), Pillow
    (contact sheets) and embreex (fast ray casting for thickness checks).
+3. Optional, for `slice_check.py`: UltiMaker Cura with your printer added. The script finds the
+   newest install in Program Files (or `$CURA_DIR`) and reads the active profile from
+   `%APPDATA%\cura\<version>`. Cura's engine only reads fixed defaults from the command line, so
+   `cura_profile.py` evaluates Cura's setting formulas the way Cura's app does and hands the
+   engine one resolved value per setting.
 
 ## Using it
 
@@ -67,6 +73,7 @@ $PY scripts/check_part.py stl/lid.stl --nozzle 0.4 --min-wall 1.2 --bed 420x420x
 $PY scripts/export_stl.py part.scad --placement assembled
 $PY scripts/check_fit.py stl/assembled/box.stl stl/assembled/lid.stl --min-gap 0.25
 $PY scripts/section_view.py stl/assembled/box.stl stl/assembled/lid.stl --axis y --at 50
+$PY scripts/slice_check.py stl/box.stl stl/lid.stl --printer "NEPTUNE 4 Max"
 ```
 
 `check_part.py` exits 2 on any FAIL, so it can gate a script or CI job.
@@ -95,9 +102,12 @@ SKILL.md                         workflow Claude follows
 assets/part_template.scad        skeleton for new parts
 references/openscad-conventions.md   house style + copy-in helpers (teardrop, countersink, keyhole, nut trap...)
 references/printability.md       wall, fit, hole, overhang and hardware numbers
-scripts/                         render_views, export_stl, check_part, check_fit, section_view (+ oscad.py, meshutil.py)
+scripts/                         render_views, export_stl, check_part, check_fit, section_view, slice_check
+                                 (+ oscad.py, meshutil.py, cura_profile.py)
 examples/sliding-lid-box/        example part, renders, STLs, check report
-tests/test_scripts.py            pytest suite for the scripts (synthetic meshes + OpenSCAD integration)
+evals/                           test cases (claude plugin eval layout)
+tests/                           pytest: synthetic meshes, Cura setting resolution, G-code parsing,
+                                 OpenSCAD and Cura end-to-end (skipped if not installed)
 ```
 
 Run the tests with `~/.venvs/openscad-part/Scripts/python -m pytest tests -q` (needs `pytest`).
@@ -109,5 +119,8 @@ Run the tests with `~/.venvs/openscad-part/Scripts/python -m pytest tests -q` (n
 - Flat undersides are classed by where walls hold them up: a bridge anchored on several sides
   (OK up to `--max-bridge`, 20 mm) or a cantilever anchored on one side (OK up to 1 mm). It's a
   heuristic on the mesh, not a slicer simulation, so the renders still matter.
+- `slice_check.py` handles one-extruder printers and reproduces Cura's settings closely but not
+  bit-for-bit (per-object settings and plugins aren't applied). The G-code it makes has no start
+  or heat-up code and isn't for printing; slice in Cura for that.
 - Clearance defaults are starting points for a tuned 0.4 mm FDM printer. Print a test coupon
   when a fit really matters.

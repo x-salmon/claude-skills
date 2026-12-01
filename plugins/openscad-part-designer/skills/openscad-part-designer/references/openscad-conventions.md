@@ -1,6 +1,6 @@
 # OpenSCAD house style and snippets
 
-Taken from the user's `desk-cabinet/desk_drawer.scad` (the rail-clamp drawer) and generalised.
+Generalised from a real multi-part printed project (a clamp-on drawer cabinet).
 `assets/part_template.scad` is the skeleton. This file explains it and holds helpers to copy in.
 Parts stay **single-file**: copy the helpers you need into the part file rather than adding a
 `use <>` library, so the user can open, share or customise one file.
@@ -67,8 +67,8 @@ else if (part == "jaw") laid_out() jaw();
   can measure the real gaps between them.
 - Every print-orientation part should end with its lowest point at z = 0 (`check_part.py`
   reports INFO when it doesn't).
-- `desk_drawer.scad` predates `placement` (its parts sit in local frames and the assembly moves
-  them). When editing that file, keep its approach.
+- Older files may predate `placement` (parts in local frames, moved by the assembly). When
+  editing one of those, keep its approach rather than converting it.
 
 ## Asserts and echoes
 

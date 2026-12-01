@@ -4,9 +4,17 @@ embreex makes ray casting much faster but is optional)."""
 from __future__ import annotations
 
 import json
+import os
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+
+# OpenBLAS reserves a buffer per CPU thread when numpy loads; on a busy machine that fails with
+# "Memory allocation still failed". The mesh checks barely use BLAS, so a few threads is plenty.
+# Must be set before numpy is imported; child processes inherit it.
+BLAS_THREADS = "4"
+for _var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"):
+    os.environ.setdefault(_var, BLAS_THREADS)
 
 try:
     import numpy as np

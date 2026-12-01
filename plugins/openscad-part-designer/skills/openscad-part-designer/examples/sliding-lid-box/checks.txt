@@ -29,3 +29,18 @@ check_fit: box, lid
   min gap 0.25 mm per side, 20000 samples per part
 PASS  box/lid    closest approach 0.30 mm, no overlap
 RESULT PASS: 0 fail, 0 warn
+
+$ slice_check.py stl/box.stl stl/lid.stl
+Cura 5.13, printer ELEGOO NEPTUNE 4 Max: nozzle 0.4 mm, layer 0.15 mm, 2 walls, infill 15%, support tree, adhesion brim
+slice_check: stl\box.stl
+  time 2h00m, filament 13.79 m = 41.1 g
+  grams by feature: outer wall 12.2, inner walls 12.1, top/bottom 10.4, infill 6.2, brim/skirt 0.3
+PASS  slice      231 layers at 0.15 mm
+PASS  support    Cura adds no support
+RESULT PASS: 0 fail, 0 warn
+slice_check: stl\lid.stl
+  time 0h28m, filament 3.30 m = 9.9 g
+  grams by feature: top/bottom 8.7, outer wall 0.4, inner walls 0.4, brim/skirt 0.3, infill 0.1
+PASS  slice      13 layers at 0.15 mm
+PASS  support    Cura adds no support
+RESULT PASS: 0 fail, 0 warn

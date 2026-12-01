@@ -26,6 +26,7 @@ PY=~/.venvs/openscad-part/Scripts/python      # Windows; ~/.venvs/openscad-part/
 | `scripts/check_part.py stl/x.stl` | bed fit, closed solid, bed contact, wall/feature thickness, narrow gaps, overhangs |
 | `scripts/check_fit.py stl/assembled/a.stl stl/assembled/b.stl` | interference, touching faces and tight spots between mating parts |
 | `scripts/section_view.py stl/x.stl --axis y --at 20` | 2D cut on a mm grid, several STLs overlaid: walls, internals, gaps |
+| `scripts/slice_check.py stl/x.stl [stl/y.stl]` | slices with Cura's engine and the user's own Cura printer profile: print time, grams, and where real support goes |
 
 Run every script with `$PY`; each takes `--help`. OpenSCAD is found via `$OPENSCAD`, PATH, or the default install
 folder. If `$PY` doesn't exist, create it: `python -m venv ~/.venvs/openscad-part` then
@@ -131,6 +132,7 @@ $PY $SKILL/scripts/check_part.py stl/bracket.stl                     # every pri
 $PY $SKILL/scripts/export_stl.py part.scad --placement assembled  # only if parts mate
 $PY $SKILL/scripts/check_fit.py stl/assembled/box.stl stl/assembled/lid.stl --min-gap 0.25
 $PY $SKILL/scripts/section_view.py stl/bracket.stl --axis x --at 12   # where a wall or internal matters
+$PY $SKILL/scripts/slice_check.py stl/bracket.stl stl/cap.stl     # last, once check_part passes
 ```
 
 Pass the real process to `check_part.py` when it differs from the defaults (`--nozzle`,
@@ -144,6 +146,17 @@ Pass the real process to `check_part.py` when it differs from the defaults (`--n
   are meant to touch. Mention them only if relevant.
 - The coordinates in the report are the STL's own, in print orientation. Use `section_view.py`
   at the reported spot to see the problem before changing anything.
+- `slice_check.py` is the slicer's verdict, using the profile the user prints with (Neptune 4
+  Max in Cura: 0.15 mm layers, tree support, brim). `check_part.py` estimates overhangs from the
+  mesh; this shows where Cura actually puts support, as islands in the STL's coordinates. When
+  the two disagree, trust the slicer. Its time and grams go in the report. If Cura isn't
+  installed it exits with a message; say the slice check was skipped.
+- Support is a cost (filament, time, a scarred surface), not a defect. Over 10% of the filament
+  is a WARN that asks you to look for a cheaper way to print the *same* part: another
+  orientation, a 45° face or teardrop on what sits on the support, or splitting the part. Don't
+  buy the support back with function. A side rail that stops sliding, a lip, a clip or a gusset
+  stays as designed; if no orientation avoids the support, keep it and say in the report how
+  many grams and minutes it costs and where it goes.
 - Fix a flagged feature; don't delete it to silence the check. If a gusset, rib or clip is
   thin or overhangs, reshape it (a thicker tip, a 45° face toward the bed) or reorient the part.
   Removing structure trades a print warning for a weaker part. If you do remove something, say
@@ -159,7 +172,7 @@ End with this, kept short:
 ```
 ## <Part name>
 Files: <name>.scad, stl/<part>.stl ..., preview/<stem>_sheet.png
-Print: <part>: <x × y × z> mm, <orientation>, supports <none / where>. Repeat per part.
+Print: <part>: <x × y × z> mm, <orientation>, supports <none / where>, ~<time>, ~<grams> g (Cura). Repeat per part.
 Checks: <PASS/WARN per part, one line each; fit result if parts mate>
 Fits used: <e.g. 0.3 mm slide on the lid groove, 0.1 mm press on the shaft>
 Measure before printing: <every PLACEHOLDER variable and what to measure>, or "none"
