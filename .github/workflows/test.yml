@@ -1,0 +1,86 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  plugin-tests:
+    name: ${{ matrix.plugin }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        plugin:
+          - game-log-analyst
+          - playtest-checklist
+          - privacy-check
+          - project-handoff
+          - rf-engineering
+          - openscad-part-designer
+    defaults:
+      run:
+        working-directory: plugins/${{ matrix.plugin }}/skills/${{ matrix.plugin }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip pytest
+          if [ -f scripts/requirements.txt ]; then python -m pip install -r scripts/requirements.txt; fi
+          if [ -f requirements-optional.txt ]; then python -m pip install -r requirements-optional.txt || true; fi
+      - name: Install OpenSCAD (Linux, for render tests)
+        if: matrix.plugin == 'openscad-part-designer' && runner.os == 'Linux'
+        working-directory: .
+        run: sudo apt-get update && sudo apt-get install -y openscad
+      - name: Configure git identity for tests that make repos
+        shell: bash
+        run: |
+          git config --global user.name ci
+          git config --global user.email ci@example.com
+      - name: Run tests
+        run: python -m pytest tests -q -p no:cacheprovider
+
+  privacy:
+    name: privacy-check every plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Scan (fails on any high finding)
+        run: |
+          for p in plugins/*/; do
+            echo "::group::$p"
+            python -I plugins/privacy-check/skills/privacy-check/scripts/privacy_check.py "$p" --no-default-denylist
+            echo "::endgroup::"
+          done
+
+  validate:
+    name: marketplace manifests are valid JSON
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse every manifest
+        run: |
+          python - <<'EOF'
+          import json, pathlib, sys
+          root = pathlib.Path(".")
+          market = json.loads((root / ".claude-plugin/marketplace.json").read_text())
+          bad = []
+          for p in market["plugins"]:
+              manifest = root / p["source"] / ".claude-plugin/plugin.json"
+              data = json.loads(manifest.read_text())
+              if data["name"] != p["name"]:
+                  bad.append(f"{manifest}: name {data['name']} != {p['name']}")
+          print("\n".join(bad) or f"{len(market['plugins'])} plugins OK")
+          sys.exit(1 if bad else 0)
+          EOF

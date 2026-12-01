@@ -325,3 +325,15 @@ def test_overlapping_matches_are_fully_masked():
     snippets = pc.build_snippets(line, hits)
     joined = " ".join(snippets.values())
     assert secret[6:-2] not in joined
+
+
+def test_product_versions_are_not_ips_but_addresses_still_are(tmp_path):
+    (tmp_path / "a.log").write_text(
+        "[Message:   BepInEx] BepInEx 5.4.22.0 - Cool Game\n"
+        "Unity 2.1.0.3 starting\n"
+        "Connecting to 8.21.4.9 now\n"
+        "server=9.12.30.4\n", encoding="utf-8")
+    out = subprocess.run([sys.executable, "-I", str(SCRIPT), str(tmp_path), "--json", "--no-default-denylist"],
+                         capture_output=True, text=True)
+    ips = [f for f in json.loads(out.stdout)["findings"] if f["rule"] == "ip"]
+    assert sorted(f["line"] for f in ips) == [3, 4]

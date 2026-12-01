@@ -170,6 +170,20 @@ def _path_ok(m, line):
     return True
 
 
+IP_CONTEXT_WORDS = {"to", "from", "ip", "addr", "address", "host", "server", "connect", "connecting",
+                    "connected", "peer", "client", "remote", "at", "via", "proxy", "endpoint", "dns", "gateway"}
+
+
+def _looks_like_product_version(text, before):
+    """'BepInEx 5.4.22.0', 'Unity 2.1.0.3': a product name then a small dotted number is a version, not an IP.
+    A word like 'to', 'host' or 'ip' before it keeps it an address."""
+    prev = re.findall(r"[A-Za-z][\w-]*", before[-40:])
+    word = prev[-1].lower() if prev else ""
+    if not word or word in IP_CONTEXT_WORDS or before.endswith(("=", ":", "@", "/")):
+        return False
+    return int(text.split(".")[0]) < 10
+
+
 def _ip_ok(m, line):
     text = m.group(0)
     try:
@@ -181,7 +195,9 @@ def _ip_ok(m, line):
     before = line[:m.start()].rstrip()
     if before[-1:].lower() == "v" or before.endswith(("==", ">=", "<=", "~=", "^", "~")):
         return False
-    return "version" not in line.lower()
+    if "version" in line.lower():
+        return False
+    return not _looks_like_product_version(text, before)
 
 
 def _phone_ok(m, line):
