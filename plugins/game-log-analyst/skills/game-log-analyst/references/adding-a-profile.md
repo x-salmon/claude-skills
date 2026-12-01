@@ -64,3 +64,11 @@ class MyProfile(GameProfile):
 - Truncate messages (the extractor caps them at 500 characters).
 - Do not claim certainty you do not have: if you are unsure of a loader's exact wording, match loosely and note
   it in the reference file.
+
+## Check against real logs
+
+Invented fixtures only prove the shapes you remembered. Before trusting a profile, run it on two or three real public
+logs (for example attachments in a mod's issue tracker), kept outside the repo, and compare by hand: recognised as the
+right profile (users paste header-less excerpts and rename files, so `sniff` must not depend on the first line or the
+file name alone), error and warning counts, crash verdict, blamed mod, timestamps. Then copy only the *format* into a
+short invented fixture and a test. Never commit the real log or a line from it.

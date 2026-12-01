@@ -1,0 +1,24 @@
+[08:53:18 INFO  SMAPI] SMAPI 3.2.0 with Stardew Valley 1.4.5 on Android
+[08:53:18 ERROR SMAPI] The game crashed last time you played. If it happens repeatedly, see 'get help' on the website.
+[08:53:18 ERROR SMAPI] If you ask for help, make sure to share your SMAPI log: https://smapi.example/log.
+[08:53:27 INFO  SMAPI] Loaded 1 mods:
+[08:53:27 INFO  SMAPI]    Cool Mod 1.0.0 by Someone | Does cool things.
+[08:53:27 INFO  SMAPI] Found 4 mods with warnings:
+[08:53:27 ERROR SMAPI]    Skipped mods
+[08:53:27 ERROR SMAPI]    --------------------------------------------------
+[08:53:27 ERROR SMAPI]       These mods could not be added to your game.
+
+[08:53:27 ERROR SMAPI]       - Pack One 1.0.5 because it requires mods which aren't installed (Content Patcher: https://example.test/mods/1; Other Lib: https://example.test/mods/2).
+[08:53:27 ERROR SMAPI]       - Pack Two 2.0.0 because it needs the 'Lib Mod' mod, which couldn't be loaded.
+[08:53:27 ERROR SMAPI]       - Old Mod 1.0.0 because it's no longer compatible. Please check for a new version at https://example.test/old.
+[08:53:27 ERROR SMAPI]       - Broken Mod 1.0.0 because it has an invalid manifest.
+
+[08:53:27 WARN  SMAPI]    Accesses filesystem directly
+[08:53:27 WARN  SMAPI]    --------------------------------------------------
+[08:53:27 WARN  SMAPI]       These mods directly access the filesystem, and you enabled paranoid warnings. (Note that this may be
+[08:53:27 WARN  SMAPI]       legitimate and innocent usage; this warning is meaningless without further investigation.)
+
+[08:53:27 WARN  SMAPI]       - Cool Mod
+
+[08:53:27 TRACE Cool Mod] Using a custom data file.
+[08:53:28 WARN  Cool Mod] A real warning

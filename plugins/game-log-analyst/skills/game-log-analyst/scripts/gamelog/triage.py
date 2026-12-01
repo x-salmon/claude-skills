@@ -24,6 +24,10 @@ VERDICT_TEXT = {
                       "that was simply closed or killed looks the same.",
     "none_detected": "No crash marker, and the log does not end on an error.",
 }
+# Logs that by design never record the game ending: an error at the end of one says nothing about a crash.
+CANNOT_SHOW_CRASH = {"bethesda": "Papyrus logs are script logs only and cannot show a crash or a normal exit, so "
+                                 "a crash cannot be ruled in or out from this file (look for a crash log from "
+                                 "the script extender or the game instead)."}
 
 
 def _family(kind: str) -> str:
@@ -43,12 +47,17 @@ def _run_verdict(run: dict, evs: list) -> dict:
     verdict, anchor = "none_detected", None
     if crash:
         verdict, anchor = "crash", crash[-1]
+    elif run.get("profile") in CANNOT_SHOW_CRASH:
+        pass
     elif problems and not run.get("shutdown_seen"):
         tail = problems[-1]
         if tail["kind"] in (KIND_ERROR, KIND_EXCEPTION) and last_line - tail["line"] <= FINAL_LINES:
             verdict, anchor = "possible_crash", tail
     end_line = anchor["line"] if anchor else last_line
-    return {"source": run["source"], "profile": run["profile"], "verdict": verdict, "text": VERDICT_TEXT[verdict],
+    text = VERDICT_TEXT[verdict]
+    if verdict == "none_detected" and run["profile"] in CANNOT_SHOW_CRASH:
+        text = CANNOT_SHOW_CRASH[run["profile"]]
+    return {"source": run["source"], "profile": run["profile"], "verdict": verdict, "text": text,
             "at": anchor["ts"] if anchor else None, "at_line": anchor["line"] if anchor else None,
             "end_line": max(end_line, 1), "dropped": run.get("dropped") or {}, "end_ms": anchor["epoch_ms"] if anchor and anchor["epoch_ms"] else run.get("end_ms")}
 

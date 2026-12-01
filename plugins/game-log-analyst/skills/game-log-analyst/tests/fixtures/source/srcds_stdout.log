@@ -1,0 +1,4 @@
+Initializing Steam libraries for secure Internet server
+[S_API FAIL] SteamAPI_Init() failed; SteamAPI_IsSteamRunning() failed.
+./srcds_run: line 318:  1234 Segmentation fault      (core dumped) $HL_CMD
+Tue Jan  5 12:00:00 UTC 2026: Server restart in 10 seconds

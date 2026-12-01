@@ -225,3 +225,82 @@ def test_unity_leading_time_of_day_is_read():
     unity = get_profile("unity")
     p = unity.split_line(unity.sources()[0], "[16:33:33] [0] [1.93] [Exception] [Unity | Error] boom")
     assert p.tod_ms == ((16 * 60 + 33) * 60 + 33) * 1000 and p.message.startswith("[0]")
+
+
+def test_bepinex6_banner_under_preloader_tag_and_loader_tags(run_fixture):
+    events, run = run_fixture("bepinex/LogOutput-v6.log")
+    assert run["profile"] == "bepinex" and run["sessions"] == 1
+    assert run["start_ms"] is not None  # "2026/5/22 8:53:40" is year-first
+    assert [e["mod"] for e in kinds(events, "mod_loaded")] == ["Cool Plugin"]
+    problems = [e for e in events if e["kind"] in ("error", "exception", "warning")]
+    # Il2CppInterop, BepInExPluginProvider and Detour are the loader: only the plugin's own error is blamed
+    assert [e["mod"] for e in problems].count("Cool Plugin") == 1 and sum(1 for e in problems if e["mod"]) == 1
+    crash = kinds(events, "crash")[0]
+    assert "chainloader" in crash["message"] and "may have kept running" in crash["detail"]["note"]
+
+
+def test_bepinex_log_opening_on_a_fatal_line_is_still_bepinex(run_fixture):
+    events, run = run_fixture("bepinex/fatal-first.log")
+    assert run["profile"] == "bepinex"
+    assert len(kinds(events, "crash")) == 1 and len(kinds(events, "exception")) == 1
+
+
+def test_papyrus_time_only_stamps_and_missing_store_notice(run_fixture):
+    events, run = run_fixture("bethesda/Papyrus-starfield.0.log")
+    assert run["profile"] == "bethesda" and run["clock"] == "time_of_day"
+    assert [e["message"][:17] for e in kinds(events, "warning")] == ["Cannot open store", "Something odd"]
+    assert kinds(events, "error")[0]["detail"]["scripts"] == ["CoolQuestScript"]
+
+
+def test_papyrus_excerpt_without_header_and_mod_tag_severity(run_fixture):
+    events, run = run_fixture("bethesda/excerpt.log")
+    assert run["profile"] == "bethesda"
+    err = kinds(events, "error")[0]
+    assert err["mod"] == "CoolTag" and err["epoch_ms"] == ms(2026, 5, 24, 19, 48, 38)
+    assert len(kinds(events, "error")) == 1 and not kinds(events, "warning")
+
+
+def test_papyrus_never_reports_a_possible_crash_from_its_tail(run_fixture):
+    from gamelog.triage import build_triage
+    events, run = run_fixture("bethesda/excerpt.log")
+    verdict = build_triage(events, [run])["logs"][0]["verdict"]
+    assert verdict == "none_detected"
+
+
+def test_sourcemod_error_log_blame_extension_and_session_lines(run_fixture):
+    events, run = run_fixture("source/errors_sm.log")
+    assert run["profile"] == "source" and run["sessions"] == 1 and run["shutdown_seen"]
+    failed = {e["mod"] for e in kinds(events, "mod_load_failed")}
+    assert failed == {"coolext", "cool_plugin"}
+    assert kinds(events, "missing_dependency")[0]["mod"] == "other_plugin"
+    exc = kinds(events, "exception")[0]
+    assert exc["mod"] == "cool_plugin" and "Blaming" in exc["detail"]["mod_reason"]
+    assert len(exc["detail"]["trace"]) == 4  # Blaming, Call stack trace and two frames stay with it
+    assert [e["message"][:11] for e in kinds(events, "error")] == ["[SM] Error "]
+    assert not any(e["message"].startswith("Error log file") for e in kinds(events, "error"))
+
+
+def test_markdown_names_keep_underscores_inside_words():
+    from gamelog.timeline import md_name
+    assert md_name("cool_plugin") == "cool_plugin" and md_name("_*bold*_") == "bold"
+
+
+def test_smapi_previous_crash_notice_skipped_mod_wordings_and_warning_sections(run_fixture):
+    events, run = run_fixture("smapi/SMAPI-previous-crash.txt")
+    assert run["profile"] == "smapi" and not kinds(events, "crash")
+    notices = [e for e in events if e["benign"] and e["kind"] == "error"]
+    assert len(notices) == 2 and "previous run" in notices[0]["detail"]["note"]
+    deps = {e["mod"]: e["detail"]["dependency"] for e in kinds(events, "missing_dependency")}
+    assert deps == {"Pack One": "Content Patcher, Other Lib", "Pack Two": "Lib Mod"}
+    assert kinds(events, "version_mismatch")[0]["mod"] == "Old Mod"
+    assert kinds(events, "mod_load_failed")[0]["mod"] == "Broken Mod"
+    paranoid = [e for e in kinds(events, "warning") if e["benign"]]
+    assert [e["mod"] for e in paranoid] == ["Cool Mod"] and "paranoid" in paranoid[0]["detail"]["note"]
+    plain = [e for e in kinds(events, "warning") if not e["benign"]]
+    assert [e["message"] for e in plain] == ["A real warning"] and plain[0]["mod"] == "Cool Mod"
+
+
+def test_source_captured_srcds_stdout_is_recognised_and_segfault_is_a_crash(run_fixture):
+    events, run = run_fixture("source/srcds_stdout.log")
+    assert run["profile"] == "source"
+    assert "Segmentation fault" in kinds(events, "crash")[0]["message"]

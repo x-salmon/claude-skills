@@ -1,0 +1,10 @@
+[Message: Preloader] BepInEx 6.0.0-be.700 - Cool Game (2026/5/22 8:53:40)
+[Info   :   BepInEx] 2 plugins to load
+[Info   :   BepInEx] Loading [Cool Plugin 1.0.0]
+[Warning:Il2CppInterop] Class::Init signatures have been exhausted, using a substitute!
+[Error  :Il2CppInterop] Nested type Foo on Bar not found!
+[Error  :BepInExPluginProvider] System.ArgumentException: An item with the same key has already been added.
+   at System.Collections.Generic.Dictionary`2.TryInsert(TKey key, TValue value)
+[Warning:   Detour] Failed to init patch backend
+[Error  :Cool Plugin] Something broke
+[Fatal  :   BepInEx] Unable to execute IL2CPP chainloader

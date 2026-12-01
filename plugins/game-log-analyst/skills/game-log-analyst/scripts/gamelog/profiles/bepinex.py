@@ -11,7 +11,7 @@ from gamelog.model import (
 from gamelog.profiles.base import GameProfile, clean, is_infra_tag, pack, unpack
 
 LINE_RE = re.compile(r"^\[(Fatal|Error|Warning|Message|Info|Debug)\s*:\s*(.*?)\s*\] ?(.*)$")
-BANNER_RE = re.compile(r"^BepInEx (\d[\w.\-+]*) - (.+?)(?: \((.*)\))?$")
+BANNER_RE = re.compile(r"^BepInEx (\d[\w.\-+]*) -(?: (.+?))?(?: \((.*)\))?$")
 LOADING_RE = re.compile(r"^Loading \[(.+?) (\d[\w.\-+]*)\]$")
 BRACKET_RE = re.compile(r"\[(.+?)(?: \d[\w.\-+]*)?\]")
 MISSING_RE = re.compile(r"(?i)missing dependenc(?:y|ies):? ?(.*)$")
@@ -19,8 +19,12 @@ VERSION_RE = re.compile(r"(?i)targets a wrong (?:major )?version of BepInEx|inco
 FAIL_RE = re.compile(r"(?i)(?:error loading|could not load|failed to load|error while loading) \[(.+?)(?: \d[\w.\-+]*)?\]")
 EXC_RE = re.compile(r"\b(?:[A-Za-z_][\w]*\.)*[A-Z]\w*Exception\b")
 INFRA_TAGS = ("BepInEx", "Unity Log", "Preloader", "HarmonyX", "Harmony", "MonoMod", "Unity", "Chainloader",
-              "Doorstop", "Console")
-LEVELS = {"fatal": "error", "error": "error", "warning": "warning"}
+              "Doorstop", "Console", "Detour", "Il2CppInterop", "Unhollower", "BepInExPluginProvider", "BepInEx.GUI",
+              "AssemblyPatcher", "HookGenPatcher", "FixPluginTypesSerialization")
+LOADER_TAGS = ("BepInEx", "Preloader", "Unhollower", "Il2CppInterop", "Chainloader")  # tags only the loader writes
+BANNER_DATE_FORMATS = ("%m/%d/%Y %I:%M:%S %p", "%m/%d/%Y %H:%M:%S", "%Y/%m/%d %H:%M:%S", "%Y-%m-%d %H:%M:%S",
+                       "%d/%m/%Y %I:%M:%S %p", "%d/%m/%Y %H:%M:%S")
+LEVELS = {"fatal": "fatal", "error": "error", "warning": "warning"}
 
 
 class BepInExProfile(GameProfile):
@@ -35,13 +39,22 @@ class BepInExProfile(GameProfile):
     def sniff(self, filename: str, head_lines: List[str]) -> int:
         if any(re.match(r"^\[(?:Info|Message)\s*:\s*BepInEx\]", ln) for ln in head_lines[:10]):
             return 100
+        if any(BANNER_RE.match(m.group(3)) for m in map(LINE_RE.match, head_lines[:10]) if m):
+            return 100  # BepInEx 6 writes its banner under the Preloader tag
+        loader = 0
+        for ln in head_lines[:20]:
+            m = LINE_RE.match(ln)
+            if m and re.sub(r"\s+", "", m.group(2)) in LOADER_TAGS:
+                loader += 1
+        if loader:  # a log may open on a Fatal or Error line from the loader instead of the banner
+            return 95
         return 80 if filename.lower() == "logoutput.log" else 0
 
     def file_start(self, spec, head_lines: List[str]) -> Optional[datetime]:
         for line in head_lines[:5]:
             m = BANNER_RE.match(LINE_RE.match(line).group(3)) if LINE_RE.match(line) else None
             if m and m.group(3):
-                for fmt in ("%m/%d/%Y %I:%M:%S %p", "%m/%d/%Y %H:%M:%S"):
+                for fmt in BANNER_DATE_FORMATS:
                     try:
                         return datetime.strptime(m.group(3), fmt)
                     except ValueError:
@@ -57,9 +70,9 @@ class BepInExProfile(GameProfile):
 
     def match(self, spec, level: str, message: str) -> Optional[Match]:
         tag, msg = unpack(message)
-        banner = BANNER_RE.match(msg) if tag == "BepInEx" else None
+        banner = BANNER_RE.match(msg) if tag in ("BepInEx", "Preloader") else None
         if banner:
-            return Match(KIND_SESSION, "BepInEx %s for %s" % (banner.group(1), banner.group(2)),
+            return Match(KIND_SESSION, "BepInEx %s for %s" % (banner.group(1), banner.group(2) or "the game"),
                          detail={"loader_version": banner.group(1), "game": banner.group(2)})
         loading = LOADING_RE.match(msg)
         if loading and tag == "BepInEx":
@@ -75,6 +88,9 @@ class BepInExProfile(GameProfile):
             return Match(KIND_MOD_FAILED, msg[:400], "error", mod=fail.group(1), mod_reason="loader message names it")
         if VERSION_RE.search(msg) and plugin:
             return Match(KIND_MOD_VERSION, msg[:400], "warning", mod=plugin, mod_reason="loader message names it")
+        if level == "fatal":
+            return Match(KIND_CRASH, msg[:500], "error", detail={"note": "BepInEx logged a fatal failure; the game "
+                         "process may have kept running without mods"})
         if level not in ("error", "warning"):
             return None
         mod = "" if is_infra_tag(tag, INFRA_TAGS) else tag

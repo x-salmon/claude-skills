@@ -1,0 +1,3 @@
+[Fatal  :   BepInEx] Unable to execute IL2CPP chainloader
+[Error  :   BepInEx] System.InvalidOperationException: Sequence contains more than one element
+   at System.Linq.ThrowHelper.ThrowMoreThanOneElementException()

@@ -18,7 +18,7 @@ KIND_TEXT = {KIND_MOD_FAILED: "mod failed to load", KIND_MOD_MISSING_DEP: "mod i
              KIND_MOD_VERSION: "mod version mismatch", KIND_MOD_SUSPECT: "mod suspected by the game",
              KIND_CRASH: "crash"}
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
-_MARKUP_RE = re.compile(r"[`|*_\\\[\]<>#!~]")
+_MARKUP_RE = re.compile(r"[`|*\\\[\]<>#!~]|(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])")  # an _ inside a word is no markup
 _NORMALIZE_RE = re.compile(r"0x[0-9a-fA-F]+|[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}"
                            r"|\b(?=[0-9a-fA-F]*\d)[0-9a-fA-F]{6,}\b|-?\d+(?:\.\d+)?")
 _QUOTED_RE = re.compile(r"'[^'\n]{1,120}'|\"[^\"\n]{1,120}\"")

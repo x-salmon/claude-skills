@@ -16,10 +16,17 @@ MOD_LINE_RE = re.compile(r"^\s+(.+?) (\d[\w.\-+]*) by .+$")
 SKIPPED_RE = re.compile(r"^\s*- (.+?)(?: \d[\w.\-+]*)? because (.+)$")
 NEEDS_RE = re.compile(r"(?i)(?:needs|requires) (?:the )?(.+?)(?: \d[\w.\-+]*\+?)? (?:to be )?installed|"
                       r"missing dependenc\w+:? ?(.+)")
-VERSION_RE = re.compile(r"(?i)version|older|newer|update|not compatible|incompatible")
+NEEDS_MOD_RE = re.compile(r"(?i)needs the '([^']+)' mod, which couldn't be loaded")   # a dependency that failed
+NEEDS_LIST_RE = re.compile(r"(?i)requires mods which aren't installed \((.+)\)")    # "Name: url; Name: url"
+VERSION_RE = re.compile(r"(?i)version|older|newer|update|not compatible|no longer compatible|incompatible")
 CRASH_RE = re.compile(r"(?i)the game (?:crashed|failed)|game has crashed|unhandled exception")
+PREVIOUS_CRASH_RE = re.compile(r"(?i)crashed last time you played|make sure to share your SMAPI log")  # a notice about the run before this log
+BULLET_RE = re.compile(r"^\s+- (.+?)(?: \d[\w.\-+]*)?$")
+DASHES_RE = re.compile(r"^\s*-{10,}$")
 EXC_RE = re.compile(r"\b(?:[A-Za-z_][\w]*\.)*[A-Z]\w*Exception\b")
 BOILERPLATE_RE = re.compile(r"^(?:Skipped mods|-{10,}|These mods could not be added to your game\.?)$")
+SECTION_NOTE = ("SMAPI lists mods under this heading only because the player enabled its paranoid warnings; "
+                "it says the usage may be legitimate and innocent")
 INFRA_TAGS = ("SMAPI", "game", "Stardew Valley", "SMAPI Console")
 LEVELS = {"ERROR": "error", "WARN": "warning"}
 
@@ -31,6 +38,9 @@ class SmapiProfile(GameProfile):
 
     def __init__(self):
         self._mods = False
+        self._head = ""      # the last indented line, which is a section heading when dashes follow it
+        self._section = ""   # the warning section ("Accesses filesystem directly") whose bullets are being read
+        self._paranoid = False
 
     def sources(self) -> list:
         return [SourceSpec("loader", ("SMAPI-latest.txt", "SMAPI-crash.txt", "SMAPI-*.txt"),
@@ -46,6 +56,7 @@ class SmapiProfile(GameProfile):
 
     def start_file(self) -> None:
         self._mods = False
+        self._head, self._section, self._paranoid = "", "", False
 
     def split_line(self, spec, line: str) -> Optional[LinePrefix]:
         m = LINE_RE.match(clean(line))
@@ -71,6 +82,12 @@ class SmapiProfile(GameProfile):
             return None
         mod, why = m.group(1), m.group(2)
         needs = NEEDS_RE.search(why)
+        dep_failed = NEEDS_MOD_RE.search(why)
+        listed = NEEDS_LIST_RE.search(why)
+        if dep_failed or listed:
+            deps = [dep_failed.group(1)] if dep_failed else [d.split(":")[0].strip() for d in listed.group(1).split(";")]
+            return Match(KIND_MOD_MISSING_DEP, text.strip()[:400], "error", mod=mod,
+                         mod_reason="SMAPI skipped-mods list", detail={"dependency": ", ".join(deps), "why": why})
         if needs:
             dep = (needs.group(1) or needs.group(2) or "").strip()
             return Match(KIND_MOD_MISSING_DEP, text.strip()[:400], "error", mod=mod,
@@ -78,6 +95,24 @@ class SmapiProfile(GameProfile):
         kind = KIND_MOD_VERSION if VERSION_RE.search(why) else KIND_MOD_FAILED
         return Match(kind, text.strip()[:400], "error", mod=mod, mod_reason="SMAPI skipped-mods list",
                      detail={"why": why})
+
+    def _section_line(self, level: str, msg: str) -> Optional[Match]:
+        """An indented line of SMAPI's 'Found N mods with warnings' block: headings and prose are skipped, the mods
+        listed under a heading are reported (SMAPI's 'paranoid' sections are marked as harmless by SMAPI itself)."""
+        if DASHES_RE.match(msg):
+            self._section, self._paranoid = self._head, False
+            return None
+        bullet = BULLET_RE.match(msg)
+        if bullet and self._section:
+            note = {"note": SECTION_NOTE} if self._paranoid else {}
+            return Match(KIND_WARNING, "%s: %s" % (self._section, bullet.group(1))[:300], "warning",
+                         mod=bullet.group(1), mod_reason="SMAPI warning section '%s'" % self._section,
+                         benign=self._paranoid, detail=note)
+        if "paranoid warnings" in msg:
+            self._paranoid = True
+        elif not bullet:
+            self._head = msg.strip()
+        return None
 
     def match(self, spec, level: str, message: str) -> Optional[Match]:
         tag, msg = unpack(message)
@@ -97,8 +132,15 @@ class SmapiProfile(GameProfile):
         skipped = self._skipped(msg)
         if skipped:
             return skipped
+        if tag == "SMAPI" and msg.startswith("   "):
+            return self._section_line(level, msg)
+        self._section = ""
         if tag == "SMAPI" and BOILERPLATE_RE.match(msg.strip()):
             return None
+        if PREVIOUS_CRASH_RE.search(msg):
+            return Match(KIND_ERROR, msg[:400], "error", benign=True,
+                         detail={"note": "SMAPI reports that the game crashed during the previous run, before this "
+                                         "log began; it says nothing about this session"})
         if level == "error" and CRASH_RE.search(msg):
             return Match(KIND_CRASH, msg[:400], "error")
         if level not in ("error", "warning"):

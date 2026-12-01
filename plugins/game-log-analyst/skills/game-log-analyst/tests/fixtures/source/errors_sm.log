@@ -1,0 +1,12 @@
+L 03/22/2026 - 16:49:26: SourceMod error session started
+L 03/22/2026 - 16:49:26: Info (map "cp_test") (file "/srv/game/addons/sourcemod/logs/errors_20260322.log")
+L 03/22/2026 - 16:49:26: [SM] Unable to load extension "coolext.ext": /srv/game/addons/sourcemod/extensions/coolext.ext.so: cannot open shared object file
+L 03/22/2026 - 16:49:26: [SM] Exception reported: Invalid Handle 0 (error: 4)
+L 03/22/2026 - 16:49:26: [SM] Blaming: cool-pack\cool_plugin.smx
+L 03/22/2026 - 16:49:26: [SM] Call stack trace:
+L 03/22/2026 - 16:49:26: [SM]   [0] SetFailState
+L 03/22/2026 - 16:49:26: [SM]   [1] Line 12, scripting/cool_plugin.sp::OnPluginStart
+L 03/22/2026 - 16:49:27: [SM] Unable to load plugin "cool-pack\cool_plugin.smx": Error detected in plugin startup (see error logs)
+L 03/22/2026 - 16:49:27: [SM] Unable to load plugin "other_plugin.smx": Could not find required plugin "base_lib"
+L 03/22/2026 - 16:49:27: [SM] Error (line 3, column 1): Stream failed to open
+L 03/22/2026 - 16:49:30: Error log file session closed.

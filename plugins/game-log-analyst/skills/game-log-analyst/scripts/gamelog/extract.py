@@ -68,11 +68,12 @@ def spec_for(profile, filename: str):
 
 
 class _Rec:
-    __slots__ = ("line", "match", "level", "session", "time", "inherited", "trace", "tags")
+    __slots__ = ("line", "match", "level", "session", "time", "inherited", "trace", "tags", "blame")
 
     def __init__(self, line, match, level, session, time, inherited):
         self.line, self.match, self.level, self.session = line, match, level, session
         self.time, self.inherited, self.trace, self.tags = time, inherited, [], []
+        self.blame = ("", "")  # (mod, reason) named by a later trace line of the loader, e.g. SourceMod "Blaming:"
 
 
 def parse_anchor_args(values) -> dict:
@@ -146,6 +147,8 @@ def _scan(profile, spec, path, user_tz, wanted_anchor):
             text = (m.message or unpack(prefix.message)[1]).strip()
             if open_rec is not None and len(open_rec.trace) < MAX_TRACE_LINES:
                 open_rec.trace.append(text[:MAX_TRACE_CHARS])
+            if open_rec is not None and m.mod and not open_rec.blame[0]:
+                open_rec.blame = (m.mod, m.mod_reason)
             continue
         if m.kind == KIND_SESSION:
             session += 1
@@ -244,6 +247,8 @@ def parse_log(profile, spec, path, source: str, mtime_ms: int, tz=None, anchor_a
         m = r.match
         detail = {k: v for k, v in m.detail.items() if k not in ("hints", "at_file_start")}
         mod, reason = _canonical(index, m.mod) if m.mod else "", m.mod_reason
+        if not mod and r.blame[0]:
+            mod, reason = _canonical(index, r.blame[0]), r.blame[1]
         if not mod and m.kind in TRACE_KINDS:
             mod, reason = attribute(m.message, r.trace, index, infra, r.tags)
         if r.trace:
