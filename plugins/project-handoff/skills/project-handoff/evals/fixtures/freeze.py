@@ -37,7 +37,7 @@ WORKTREE_FILES = ("HEAD", "gitdir", "commondir", "locked")
 
 
 def git(cwd: Path, *args: str, check: bool = True) -> str:
-    res = subprocess.run(["git", "--no-optional-locks", "-c", "core.quotepath=off", "-C", str(cwd), *args],
+    res = subprocess.run(["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.quotepath=off", "-C", str(cwd), *args],
                          capture_output=True, text=True, encoding="utf-8", errors="replace")
     if check and res.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} failed: {res.stderr.strip()}")

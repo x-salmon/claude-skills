@@ -48,7 +48,7 @@ def now() -> str:
 
 def git(root: Path, *args: str) -> str | None:
     """Run a read-only git command; return stdout, or None on failure."""
-    cmd = ["git", "--no-optional-locks", "-c", "core.quotepath=off", "-C", str(root), *args]
+    cmd = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.quotepath=off", "-C", str(root), *args]
     try:
         res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
                              errors="replace", timeout=GIT_TIMEOUT_S)
