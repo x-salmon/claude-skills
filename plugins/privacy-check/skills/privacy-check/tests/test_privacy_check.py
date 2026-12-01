@@ -313,3 +313,15 @@ def test_git_history_clean_repo_and_noreply_authors(tmp_path):
     git(tmp_path, "-c", "user.email=1234+me@users.noreply.github.com", "commit", "-qm", "x")
     code, report = run(tmp_path, "--git-history")
     assert code == 0 and report["findings"] == []
+
+
+def test_overlapping_matches_are_fully_masked():
+    """A value matched by two overlapping rules must not leak in the snippet."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import privacy_check as pc
+    secret = "sk-" + "ant-" + "api03-" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6"
+    line = "token = " + secret + "@example.org"
+    hits = pc.scan_line(line, pc.FILE_RULES, [])
+    snippets = pc.build_snippets(line, hits)
+    joined = " ".join(snippets.values())
+    assert secret[6:-2] not in joined

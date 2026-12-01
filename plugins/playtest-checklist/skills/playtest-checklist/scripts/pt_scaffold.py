@@ -68,13 +68,26 @@ def read(path):
     return path.read_text(encoding="utf-8", errors="replace")
 
 
+def _inside(path, root):
+    try:
+        path.relative_to(root)
+        return True
+    except ValueError:
+        return False
+
+
 def walk(root):
     files = []
+    root_real = Path(root).resolve()
     for cur, dirs, names in os.walk(root):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS
+                         and not (Path(cur) / d).is_symlink())
         for name in sorted(names):
             p = Path(cur) / name
             try:
+                # Never follow links out of the project (symlinks, junctions).
+                if p.is_symlink() or not _inside(p.resolve(), root_real):
+                    continue
                 if p.stat().st_size <= MAX_FILE_BYTES:
                     files.append(p)
             except OSError:
@@ -323,7 +336,9 @@ def recent_commits(root, limit):
         return []
     try:
         res = subprocess.run(
-            ["git", "-C", str(root), "log", f"-n{limit}", "--pretty=format:%h\t%ad\t%s", "--date=short"],
+            ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false",
+             "-c", "gpg.program=false", "-c", "core.pager=cat",
+             "-C", str(root), "log", "--no-show-signature", f"-n{limit}", "--pretty=format:%h\t%ad\t%s", "--date=short"],
             capture_output=True, text=True, timeout=10, check=True)
     except (OSError, subprocess.SubprocessError):
         return []

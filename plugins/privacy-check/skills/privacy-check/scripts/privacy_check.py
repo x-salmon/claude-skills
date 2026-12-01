@@ -27,7 +27,10 @@ from pathlib import Path
 SEVERITIES = ("high", "medium", "low")
 ALLOW_FILE = ".privacy-check-allow"
 DEFAULT_DENYLIST = Path.home() / ".config" / "privacy-check" / "denylist.txt"
-GIT_PREFIX = ["git", "-c", "core.fsmonitor=false", "--no-optional-locks"]
+GIT_PREFIX = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false",
+              "-c", "log.showSignature=false", "-c", "gpg.program=false",
+              "-c", "gpg.ssh.program=false", "-c", "gpg.x509.program=false",
+              "-c", "core.pager=cat"]
 MAX_READ_BYTES = 5 * 1024 * 1024
 MAX_LINE_CHARS = 20000
 LOG_MEDIUM_LINES = 50
@@ -270,12 +273,22 @@ def scan_line(line, rules, deny_res):
                 continue
             candidates.append((rule.severity, rule.id, m.span(rule.group),
                                m.group(rule.group), rule.fix))
-    accepted = []
-    for cand in candidates:
-        start, end = cand[2]
-        if all(end <= a[2][0] or start >= a[2][1] for a in accepted):
-            accepted.append(cand)
-    return accepted
+    # Merge overlapping candidates into one hit whose span covers all of them,
+    # so nothing a dropped rule matched is left unmasked in the snippet. The
+    # reported rule is the most severe (then longest) one in the group.
+    rank = {"high": 0, "medium": 1, "low": 2}
+    groups = []
+    for cand in sorted(candidates, key=lambda c: c[2][0]):
+        if groups and cand[2][0] < groups[-1][1]:
+            groups[-1][1] = max(groups[-1][1], cand[2][1])
+            groups[-1][2].append(cand)
+        else:
+            groups.append([cand[2][0], cand[2][1], [cand]])
+    merged = []
+    for start, end, members in groups:
+        best = min(members, key=lambda c: (rank.get(c[0], 3), -(c[2][1] - c[2][0])))
+        merged.append((best[0], best[1], (start, end), line[start:end], best[4]))
+    return merged
 
 
 def build_snippets(line, hits):
@@ -542,7 +555,7 @@ def scan_history(target, deny_res):
                                         "commit author/committer email " + shown,
                                         FIXES["git-author"], email, commit=sha[:8]))
     cmd = GIT_PREFIX + ["-C", str(target), "log", "--all", "-p", "-U0", "--no-color",
-                        "--no-ext-diff", "--no-textconv", "--format=@@COMMIT@@%H", "--", "."]
+                        "--no-ext-diff", "--no-textconv", "--no-show-signature", "--format=@@COMMIT@@%H", "--", "."]
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0")
     try:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)

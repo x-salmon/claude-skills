@@ -118,3 +118,22 @@ def test_not_a_folder_raises(tmp_path):
 def test_markdown_rendering_lists_facts(fixtures):
     md = pt_scaffold.render_markdown(scaffold(fixtures, "lantern_mod"))
     assert "Lantern: spawn lantern at feet" in md and "PLAYTEST-mod.md" in md
+
+
+def test_walk_skips_links_outside_project(tmp_path):
+    import os
+    import pytest
+    import pt_scaffold
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("private")
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "ok.txt").write_text("fine")
+    try:
+        os.symlink(outside / "secret.txt", proj / "link.txt")
+        os.symlink(outside, proj / "linkdir", target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks not permitted here")
+    names = {p.name for p in pt_scaffold.walk(proj)}
+    assert names == {"ok.txt"}
