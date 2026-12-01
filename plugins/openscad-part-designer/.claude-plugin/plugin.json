@@ -1,0 +1,9 @@
+{
+  "name": "openscad-part-designer",
+  "version": "1.0.0",
+  "author": {
+    "name": "x-salmon"
+  },
+  "license": "MIT",
+  "description": "Design 3D-printable parts in OpenSCAD from a plain-English description, render previews, check printability and export STLs."
+}

@@ -1,0 +1,19 @@
+{
+  "name": "x-salmon-skills",
+  "owner": { "name": "x-salmon" },
+  "metadata": { "description": "Claude Code skills by x-salmon" },
+  "plugins": [
+    {
+      "name": "openscad-part-designer",
+      "source": "./plugins/openscad-part-designer",
+      "description": "Design 3D-printable parts in OpenSCAD from a plain-English description, render previews, check printability and export STLs.",
+      "category": "design"
+    },
+    {
+      "name": "project-handoff",
+      "source": "./plugins/project-handoff",
+      "description": "Snapshot where a project stands (git or plain folder), write STATUS.md and a paste-ready resume prompt for the next session.",
+      "category": "productivity"
+    }
+  ]
+}

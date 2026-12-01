@@ -1,0 +1,31 @@
+check_part: stl/box.stl
+  size 56.0 x 86.0 x 34.6 mm, volume 39.6 cm3, 372 triangles
+  settings: nozzle 0.4, min wall 1.2, min gap 0.3, overhang 45 deg, bridge 20 mm, 60000 samples
+PASS  mesh       closed solid, consistent winding
+PASS  bed        56.0 x 86.0 x 34.6 mm fits 420x420x480
+PASS  contact    4808 mm2 flat on the bed (100% of the footprint)
+PASS  wall       thinnest wall/feature ~1.60 mm, all >= 1.2 mm (2 tiny spots at edges/tips ignored)
+PASS  gap        no slots or gaps narrower than 0.3 mm
+PASS  overhang   nothing steeper than 45 deg from vertical
+RESULT PASS: 0 fail, 0 warn
+
+check_part: stl/lid.stl
+  size 51.5 x 83.9 x 2.0 mm, volume 8.3 cm3, 1148 triangles
+  settings: nozzle 0.4, min wall 1.2, min gap 0.3, overhang 45 deg, bridge 20 mm, 18533 samples
+PASS  mesh       closed solid, consistent winding
+PASS  bed        51.5 x 83.9 x 2.0 mm fits 420x420x480
+PASS  contact    4318 mm2 flat on the bed (100% of the footprint)
+PASS  wall       thinnest wall/feature ~1.40 mm, all >= 1.2 mm (5 tiny spots at edges/tips ignored)
+PASS  gap        no slots or gaps narrower than 0.3 mm
+PASS  overhang   nothing steeper than 45 deg from vertical
+INFO  relief     2 thin spot(s) in shallow relief (text, knurl, grooves <= 1.0 mm tall): tips may round off, nothing breaks
+                - 0.0 mm at (27.6, 51.5, 1.8), ~6.5 mm2, spans (27, 45.8, 1.4)..(29.1, 51.5, 2)
+                - 0.05 mm at (21.9, 51.4, 1.7), ~2.5 mm2, spans (21.9, 49.7, 1.5)..(22.4, 51.4, 1.9)
+RESULT PASS: 0 fail, 0 warn
+
+check_fit: box, lid
+  box: 56.0 x 86.0 x 34.6 mm
+  lid: 51.5 x 83.9 x 2.0 mm
+  min gap 0.25 mm per side, 20000 samples per part
+PASS  box/lid    closest approach 0.30 mm, no overlap
+RESULT PASS: 0 fail, 0 warn

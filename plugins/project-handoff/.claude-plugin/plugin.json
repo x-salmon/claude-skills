@@ -1,0 +1,9 @@
+{
+  "name": "project-handoff",
+  "version": "1.0.0",
+  "author": {
+    "name": "x-salmon"
+  },
+  "license": "MIT",
+  "description": "Snapshot where a project stands (git or plain folder), write STATUS.md and a paste-ready resume prompt for the next session."
+}

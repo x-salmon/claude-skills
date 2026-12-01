@@ -1,0 +1,8 @@
+trimesh>=4.4
+numpy
+scipy
+rtree
+manifold3d
+pillow
+networkx
+embreex ; platform_machine == "AMD64" or platform_machine == "x86_64"
