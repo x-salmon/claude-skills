@@ -1,0 +1,7 @@
+[23:58:00 INFO  SMAPI] SMAPI 4.0.8 with Stardew Valley 1.6.8 on Microsoft Windows 10
+[23:58:00 INFO  SMAPI] Mods go here: C:\Games\Stardew\Mods
+[23:58:00 TRACE SMAPI] Log started at 2026-11-28T23:58:00 UTC
+[23:58:05 INFO  SMAPI] Loaded 1 mods:
+[23:58:05 INFO  SMAPI]    Cool Mod 1.0.0 by Example Author | patches content
+[23:59:30 ERROR Cool Mod] Failed to patch the hat
+[00:02:10 INFO  SMAPI] Saving the game

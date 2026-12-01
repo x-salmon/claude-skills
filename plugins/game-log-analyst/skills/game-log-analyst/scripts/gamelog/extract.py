@@ -191,7 +191,9 @@ def parse_log(profile, spec, path, source: str, mtime_ms: int, tz=None, anchor_a
     head = head_lines(path)
     profile.start_file()
     profile.prepare(spec, head)
-    scan = _scan(profile, spec, path, tz, anchor_arg[0] if anchor_arg else None)
+    header = None if anchor_arg else profile.header_anchor(spec, head)  # an explicit --anchor wins over the header
+    wanted = anchor_arg[0] if anchor_arg else (header.line if header else None)
+    scan = _scan(profile, spec, path, tz, wanted)
     recs, day = scan["recs"], scan["day"]
     run = {"source": source, "profile": profile.name, "role": spec.role, "lines": scan["lines"],
            "timed_lines": scan["timed"], "live": bool(live), "log_id": log_id(path) if path.stat().st_size else ""}
@@ -205,6 +207,8 @@ def parse_log(profile, spec, path, source: str, mtime_ms: int, tz=None, anchor_a
             anchor = clock.Anchor(clock.ANCHOR_EXPLICIT, int(when.timestamp() * 1000), anchor_arg[0])
             if scan["anchor_ms"] is None:
                 raise ValueError("--anchor %s:%d: that is not a line with a time of day" % (source, anchor_arg[0]))
+        elif header is not None and scan["anchor_ms"] is not None:
+            anchor = clock.Anchor(clock.ANCHOR_HEADER, int(header.when.timestamp() * 1000), header.line)
         else:
             anchor = clock.Anchor(clock.ANCHOR_MTIME, mtime_ms)
         shift = clock.shift_for(anchor, day.last_ms, scan["anchor_ms"])
@@ -213,10 +217,15 @@ def parse_log(profile, spec, path, source: str, mtime_ms: int, tz=None, anchor_a
         run.update(skew_ms=skew, skew=clock.format_skew(skew),
                    anchor={"kind": anchor.kind, "line": anchor.line, "at": clock.iso(anchor.epoch_ms, tz)})
         if abs(skew) >= clock.SKEW_WARN_MS:
-            run["warning"] = ("the log's clock differs from local time by %s at the anchor: either the PC and the "
-                              "game were in different time zones, or the file's last-write time is not when the "
-                              "log ended (copied, restored). Pass --anchor FILE:LINE=TIME if you know a real time."
-                              % run["skew"])
+            if anchor.kind == clock.ANCHOR_HEADER:
+                run["warning"] = ("the log's clock differs from local time by %s at the header's date: the log was "
+                                  "written in another time zone than this PC (or than --tz). The dates come from "
+                                  "the header and are right; only the time of day reads differently." % run["skew"])
+            else:
+                run["warning"] = ("the log's clock differs from local time by %s at the anchor: either the PC and "
+                                  "the game were in different time zones, or the file's last-write time is not "
+                                  "when the log ended (copied, restored). Pass --anchor FILE:LINE=TIME if you "
+                                  "know a real time." % run["skew"])
 
     def to_epoch(time):
         if time is None:

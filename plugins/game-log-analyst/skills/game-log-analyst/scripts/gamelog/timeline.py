@@ -161,7 +161,8 @@ ENDED_TEXT = {"next_session": "until the game started again", "shutdown": "the g
 
 def render_markdown(tl: dict) -> str:
     out = ["# Log timeline", "",
-           "Times are local. Time-of-day logs are anchored on the file's last write (or an explicit anchor), "
+           "Times are local. Time-of-day logs are anchored on a date in their header, else on the file's last write "
+           "(or an explicit anchor), "
            "so check the skew shown for each log.", ""]
     for run in tl["runs"]:
         out.append("## %s (%s, %s): %s to %s%s" % (

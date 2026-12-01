@@ -1,5 +1,7 @@
 """One test group per profile, plus the generic fallback, each against an invented fixture log."""
-from conftest import kinds, ms
+from datetime import datetime, timezone
+
+from conftest import FIXTURES, UTC, kinds, ms
 
 from gamelog.profiles import PROFILES, detect_profile
 
@@ -304,3 +306,44 @@ def test_source_captured_srcds_stdout_is_recognised_and_segfault_is_a_crash(run_
     events, run = run_fixture("source/srcds_stdout.log")
     assert run["profile"] == "source"
     assert "Segmentation fault" in kinds(events, "crash")[0]["message"]
+
+
+def test_smapi_header_date_beats_a_late_file_mtime(run_fixture):
+    # copied days later: the file's last write is Dec 5, but the header says the log began on Nov 28 (UTC)
+    events, run = run_fixture("smapi/SMAPI-header-date.txt", mtime=datetime(2026, 12, 5, 9, 0, 0, tzinfo=timezone.utc))
+    assert run["anchor"]["kind"] == "header" and run["anchor"]["line"] == 3
+    assert run["start_ms"] == ms(2026, 11, 28, 23, 58, 0) and run["end_ms"] == ms(2026, 11, 29, 0, 2, 10)
+    assert kinds(events, "error")[0]["epoch_ms"] == ms(2026, 11, 28, 23, 59, 30)
+    assert run["skew_ms"] == 0 and "warning" not in run
+
+
+def test_smapi_without_a_header_date_still_anchors_on_mtime(run_fixture):
+    _, run = run_fixture("smapi/SMAPI-latest.txt")
+    assert run["anchor"]["kind"] == "mtime"
+
+
+def test_explicit_anchor_beats_the_header_date():
+    from gamelog import extract
+    from gamelog.profiles import get_profile
+    path, prof = FIXTURES / "smapi" / "SMAPI-header-date.txt", get_profile("smapi")
+    _, run = extract.parse_log(prof, extract.spec_for(prof, path.name), path, path.name, ms(2026, 12, 5, 9, 0, 0), UTC,
+                               (6, "2026-12-01T10:00:00Z"))
+    assert run["anchor"]["kind"] == "explicit" and run["end_ms"] == ms(2026, 12, 1, 10, 2, 40)
+
+
+def test_header_anchor_in_another_zone_warns_about_the_zone_not_the_file_time(run_fixture):
+    from datetime import timedelta
+    from gamelog import extract
+    from gamelog.profiles import get_profile
+    path, prof = FIXTURES / "smapi" / "SMAPI-header-date.txt", get_profile("smapi")
+    zone = timezone(timedelta(hours=-5))  # this PC reads the log's 23:58 as 18:58 local time
+    _, run = extract.parse_log(prof, extract.spec_for(prof, path.name), path, path.name, ms(2026, 12, 5, 9, 0, 0), zone)
+    assert run["anchor"]["kind"] == "header" and run["skew"] == "+5h00m"
+    assert "header" in run["warning"] and "last-write" not in run["warning"]
+
+
+def test_timeline_names_the_header_anchor(run_fixture):
+    from gamelog import timeline
+    events, run = run_fixture("smapi/SMAPI-header-date.txt")
+    text = timeline.render_markdown(timeline.build_timeline(events, [run], UTC))
+    assert "anchored on a date in their header" in text and "(anchor: header)" in text

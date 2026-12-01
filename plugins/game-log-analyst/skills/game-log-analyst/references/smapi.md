@@ -12,7 +12,7 @@ when sharing a log.
 
 ## What it matches
 
-Line shape: `[12:00:00 ERROR Cool Mod] message` (time of day anchored on the last write; levels TRACE, DEBUG, INFO,
+Line shape: `[12:00:00 ERROR Cool Mod] message` (time of day anchored on the header's `Log started at` date, else the last write; levels TRACE, DEBUG, INFO,
 ALERT, WARN, ERROR; the bracketed name is the mod or `SMAPI`/`game`).
 
 - `SMAPI 3.x with Stardew Valley 1.5.x on ...`: session start.
@@ -37,7 +37,10 @@ a log that ends on an error is reported as a possible crash, not a certain one.
 
 ## Clock
 
-SMAPI stamps local time of day only. The header line `Log started at 2020-02-24T01:53:18 UTC` is not used, so a
-copied or restored file gets wrong dates (the log's end is pinned to the file's last write) and the run shows a clock
-skew warning; pass `--anchor`. Verified against a real SMAPI 3.2 (Android) log and skipped-mods blocks from SMAPI
+SMAPI stamps local time of day only, but the header line `[21:43:27 TRACE SMAPI] Log started at
+2024-04-22T01:43:27 UTC` gives that line's real UTC moment. The profile's `header_anchor` hook uses it (anchor kind
+`header`), so a copied or restored file gets the right dates whatever its last-write time. The line's time of day is
+local and the date is UTC, so the difference is the log's zone: a run on another PC's zone shows a skew and a
+warning that blames the zone, not the file time. An explicit `--anchor` still wins; a log without that line (an
+older SMAPI, a trimmed file) falls back to the file's last write. Verified against a real SMAPI 3.2 (Android) log and skipped-mods blocks from SMAPI
 issues; newer SMAPI 4.x wording is covered only by the loose patterns above.

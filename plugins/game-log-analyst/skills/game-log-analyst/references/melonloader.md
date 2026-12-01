@@ -5,7 +5,7 @@ The Unity (Mono and IL2CPP) mod loader. Log: `<game folder>/MelonLoader/Latest.l
 
 ## What it matches
 
-Line shape: `[12:00:00.123] [ERROR] [Cool Mod] message`: a time of day (anchored on the file's last write), an
+Line shape: `[12:00:00.123] [ERROR] [Cool Mod] message`: a time of day (anchored on the file's last write; its banner has no date), an
 optional level, an optional mod tag.
 
 - `MelonLoader v0.6.1 ...`: session start.

@@ -3,7 +3,7 @@ import re
 from datetime import datetime
 from typing import List, Optional
 
-from gamelog.model import LinePrefix, Match, SourceSpec
+from gamelog.model import HeaderAnchor, LinePrefix, Match, SourceSpec
 
 MONTHS = {m: i + 1 for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split())}
 
@@ -73,4 +73,9 @@ class GameProfile:
 
     def file_start(self, spec: SourceSpec, head_lines: List[str]) -> Optional[datetime]:
         """For logs without per-line times: the start time a header states (naive = local time), if any."""
+        return None
+
+    def header_anchor(self, spec: SourceSpec, head_lines: List[str]) -> Optional[HeaderAnchor]:
+        """For time-of-day logs: a header that states a real date for one timed line ("Log started at <UTC time>").
+        Preferred over the file's last-write time, so a copied or restored log still gets the right dates."""
         return None

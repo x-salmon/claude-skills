@@ -51,6 +51,11 @@ class MyProfile(GameProfile):
   the log lists (`KIND_MOD_LOADED`) and any `--mod` names.
 - **continuation(spec, line)** may turn an indented line into an event (a mod listed under "Loaded 3 mods:").
 - **file_start(spec, head_lines)** gives a start time for logs with no per-line times (a header date).
+- **header_anchor(spec, head_lines)** for time-of-day logs whose header states a real date for one timed line
+  (SMAPI's `Log started at ... UTC`): return `HeaderAnchor(line, when)` with the 1-based line number (its
+  `split_line` must give a time of day) and a timezone-aware datetime. The extractor prefers it over the file's
+  last-write time, records anchor kind `header`, and an explicit `--anchor` still wins. Return `None` when the
+  header has no usable date (MelonLoader, Minecraft and BepInEx banners carry none or are handled by `file_start`).
 - **prepare / start_file** reset or set up per-file state. Keep state on the instance, and never carry it across
   files.
 - Search templates (`SourceSpec.search_dirs`): `win:`, `linux:`, `mac:` prefixes, `game:` for paths relative to

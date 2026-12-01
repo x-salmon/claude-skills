@@ -72,6 +72,13 @@ class LinePrefix(NamedTuple):
     dt: Optional[datetime] = None
 
 
+class HeaderAnchor(NamedTuple):
+    """A header line that pins a time-of-day log to a real date: the file's line number (1-based, a line whose
+    split_line gives a time of day) and the real moment it states, as a timezone-aware datetime."""
+    line: int
+    when: datetime
+
+
 @dataclass(frozen=True)
 class Match:
     """What a profile found in one line."""

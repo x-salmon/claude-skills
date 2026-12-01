@@ -4,7 +4,8 @@ Three kinds of log exist:
 - full date and time on each line: converted directly (naive stamps are local time, UTC for engines that write
   UTC, or whatever --tz says);
 - a time of day only ("[23:59:04]"): DayClock counts midnights into a steady "log time", and an Anchor pins one
-  line to a real moment. By default the newest line = the file's last write time (taken before the copy);
+  line to a real moment. A header that states a real date for a line ("Log started at ...") is preferred; otherwise
+  the newest line = the file's last write time (taken before the copy);
 - no times at all: only a window is known (start from a header if there is one, end = last write).
 The shift is per file. Never apply one file's correction to another.
 """
@@ -19,6 +20,7 @@ SKEW_WARN_MS = 5 * 60_000      # a log clock this far from local time deserves a
 
 ANCHOR_MTIME = "mtime"
 ANCHOR_EXPLICIT = "explicit"
+ANCHOR_HEADER = "header"      # a date the log's own header states for one line
 TZ_RE = re.compile(r"^([+-])(\d\d):?(\d\d)$")
 
 

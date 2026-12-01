@@ -18,8 +18,8 @@ current folder or a log folder can be imported as code.
   (dropping a half-written last line while the file is still growing) and records the pre-copy last-write
   time. It only opens the source read-only, with a share-delete open on Windows when plain `open()` is refused.
 - **Clocks lie.** Many logs stamp only a time of day, with no date or zone, and some write UTC while the PC is
-  local. The parser counts midnights, then anchors each file on its own: newest line = the file's last write
-  (or `--anchor`). It reports the skew; never reuse one file's offset for another. Many engine logs
+  local. The parser counts midnights, then anchors each file on its own: a date in the log's header when the
+  profile reads one (SMAPI), else newest line = the file's last write (or `--anchor`, which wins). It reports the skew; never reuse one file's offset for another. Many engine logs
   (Unity, Godot, BepInEx) carry no times at all: only the window is known, and the report says so.
 - **Stack traces belong to their exception.** Continuation lines (stack frames, wrapped text) are attached to the
   event before them, which is what makes dedupe and mod attribution work.
@@ -131,7 +131,8 @@ delete it.
 - `LockedLogError`: the game holds the log with no read sharing at all. Nothing was copied. Ask the user to close
   the game (or wait) and run again; do not retry in a loop.
 - Times look hours off, or the run shows a clock warning: the file's last-write time is probably not when the log
-  ended (copied or restored). Use `--anchor`, or `--tz` for stamps from another zone.
+  ended (copied or restored; logs with a header date such as SMAPI are immune, and then the warning means another
+  time zone). Use `--anchor`, or `--tz` for stamps from another zone.
 - "lines carry no times": normal for Unity, Godot and BepInEx. Order is kept; only the window is known.
 - Mods never get blamed: the log may not list them. Pass `--mod NAME`.
 

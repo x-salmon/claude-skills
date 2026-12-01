@@ -1,15 +1,18 @@
 """SMAPI (Stardew Valley mod loader) SMAPI-latest.txt / SMAPI-crash.txt.
 Lines look like '[12:00:00 ERROR Cool Mod] text'; the mod list and skipped-mods section follow SMAPI wording."""
 import re
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from gamelog.model import (
     CLOCK_TIME_OF_DAY, KIND_CRASH, KIND_ERROR, KIND_EXCEPTION, KIND_MOD_FAILED, KIND_MOD_LOADED,
-    KIND_MOD_MISSING_DEP, KIND_MOD_VERSION, KIND_SESSION, KIND_WARNING, LinePrefix, Match, SourceSpec,
+    KIND_MOD_MISSING_DEP, KIND_MOD_VERSION, KIND_SESSION, KIND_WARNING, HeaderAnchor, LinePrefix, Match, SourceSpec,
 )
 from gamelog.profiles.base import GameProfile, clean, is_infra_tag, pack, tod_ms, unpack
 
 LINE_RE = re.compile(r"^\[(\d\d):(\d\d):(\d\d) (TRACE|DEBUG|INFO|ALERT|WARN|ERROR)\s+([^\]]+)\] ?(.*)$")
+STARTED_RE = re.compile(r"^Log started at (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)? UTC")
+HEADER_SCAN_LINES = 40
 BANNER_RE = re.compile(r"^SMAPI (\d[\w.\-+]*) with Stardew Valley (\S+) on (.+)$")
 LOADED_HDR_RE = re.compile(r"^Loaded (\d+) mods?:$")
 MOD_LINE_RE = re.compile(r"^\s+(.+?) (\d[\w.\-+]*) by .+$")
@@ -53,6 +56,17 @@ class SmapiProfile(GameProfile):
                for ln in head_lines[:20]):
             return 100
         return 70 if filename.lower().startswith("smapi-") else 0
+
+    def header_anchor(self, spec, head_lines: List[str]) -> Optional[HeaderAnchor]:
+        """'[21:43:27 TRACE SMAPI] Log started at 2024-04-22T01:43:27 UTC': that line's time of day is local, the
+        date is UTC, so together they pin the log to a real moment whatever the file's last-write time says."""
+        for i, raw in enumerate(head_lines[:HEADER_SCAN_LINES]):
+            m = LINE_RE.match(clean(raw))
+            started = STARTED_RE.match(m.group(6)) if m and m.group(5).strip() == "SMAPI" else None
+            if started:
+                when = datetime.strptime(started.group(1), "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
+                return HeaderAnchor(i + 1, when)
+        return None
 
     def start_file(self) -> None:
         self._mods = False
