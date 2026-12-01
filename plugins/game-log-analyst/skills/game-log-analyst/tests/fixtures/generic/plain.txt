@@ -1,0 +1,6 @@
+starting up
+ERROR: could not open save file
+  caused by: permission denied
+loading level
+WARNING: texture missing
+exception in script: Foo.Bar failed

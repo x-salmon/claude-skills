@@ -1,0 +1,298 @@
+{
+  "skill_name": "rf-engineering",
+  "_note": "prompt/expected_output/expectations follow the skill-creator schema. 'command' and 'checks' are extras: tests/test_evals.py runs each command with --json and asserts every check (dotted key path -> [value, tolerance]) so the reference answers stay correct.",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I have a 900 MHz link over 5 km: 30 dBm radio, 6 dBi base antenna 30 m up, 3 dBi handheld at 1.5 m, 2 dB cable loss each end. Receiver NF 7 dB, 200 kHz channel, needs 9 dB SNR. Will it close with 99% reliability in Rayleigh fading over average ground?",
+      "expected_output": "A link-budget table using the two-ray model over average, curved ground: EIRP 34 dBm, path loss about 115.5 dB, received about -80.5 dBm, sensitivity about -105.0 dBm, required Rayleigh fade margin 20.0 dB, excess margin about +4.5 dB, so the link closes. Max range is about 6.4 km and the radio horizon about 27.6 km.",
+      "files": [],
+      "expectations": [
+        "Runs rfcalc.py budget with --model tworay --ht 30m --hr 1.5m",
+        "Reports EIRP, path loss, received level, sensitivity, fade margin and excess margin as a table",
+        "Uses a Rayleigh fade margin of about 20 dB for 99 %",
+        "States the link closes with roughly 4.5 dB of excess margin",
+        "States the assumptions: two-ray over curved (4/3 earth) average ground, Rayleigh fading"
+      ],
+      "command": "budget --f 900MHz --d 5km --ptx 30 --gtx 6 --grx 3 --ltx 2 --lrx 2 --bw 200kHz --nf 7 --snr 9 --reliability 99 --model tworay --ht 30m --hr 1.5m",
+      "checks": {
+        "eirp_dBm": [
+          34,
+          0.001
+        ],
+        "required_fade_margin_db": [
+          19.98,
+          0.01
+        ],
+        "excess_margin_db": [
+          4.52,
+          0.05
+        ],
+        "closes": [
+          true,
+          0
+        ],
+        "max_range_km": [
+          6.41,
+          0.05
+        ],
+        "path_loss_db": [
+          115.46,
+          0.02
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "prompt": "6 GHz hop, 20 km. TX antenna at 140 m ASL, RX at 120 m ASL. There's a ridge 8 km from the TX whose top is 110 m ASL. Do I have 60% first-Fresnel clearance at k = 4/3, and if not how much higher do both towers need to go?",
+      "expected_output": "Line of sight crosses the ridge at 132 m; earth bulge is about 5.65 m, F1 is about 15.49 m, clearance about 16.35 m (106 % of F1), so it meets 60 % with no extra height and no diffraction loss.",
+      "files": [],
+      "expectations": [
+        "Runs rfcalc.py clearance 6GHz 20km 8km with the three heights",
+        "Includes earth bulge in the clearance",
+        "Reports clearance as a percentage of F1 and says it meets 60 %",
+        "Suggests checking k = 2/3 as well, or mentions that k varies"
+      ],
+      "command": "clearance 6GHz 20km 8km --htx 140m --hrx 120m --hobs 110m",
+      "checks": {
+        "los_height_m": [
+          132,
+          0.001
+        ],
+        "earth_bulge_m": [
+          5.65,
+          0.01
+        ],
+        "fresnel_f1_m": [
+          15.49,
+          0.01
+        ],
+        "clearance_pct_f1": [
+          105.6,
+          0.2
+        ],
+        "meets_requirement": [
+          true,
+          0
+        ],
+        "raise_both_ends_by_m": [
+          0,
+          0.001
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "prompt": "How much fade margin do I need for 99.9% availability on a non-line-of-sight mobile link?",
+      "expected_output": "About 30 dB under Rayleigh fading (10 dB per decade of outage: 90 % = 9.8 dB, 99 % = 20 dB, 99.9 % = 30 dB), with a note that line-of-sight (Rician) links need less.",
+      "files": [],
+      "expectations": [
+        "Runs rfcalc.py fademargin --reliability 99.9",
+        "Answers about 30 dB",
+        "Names Rayleigh as the assumption and notes a line-of-sight link needs less"
+      ],
+      "command": "fademargin --reliability 99.9",
+      "checks": {
+        "fade_margin_db": [
+          30.0,
+          0.01
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "prompt": "Rough detection range for a small quadcopter with a 10 W peak X-band (10 GHz) radar: 30 dBi antenna, 1 MHz bandwidth, 5 dB NF, 6 dB losses, 64 pulses coherently integrated, Pd 0.9 at Pfa 1e-6. Radar is 5 m up and the drone flies at 100 m.",
+      "expected_output": "Required SNR 13.1 dB (Albersheim). Free-space range is about 1.3 km at 0.01 m^2 and 2.3 km at 0.1 m^2, well inside the 50 km radar horizon. The answer is a range band across RCS values, with a warning that clutter, multipath and aspect make it an upper bound.",
+      "files": [],
+      "expectations": [
+        "Runs rfcalc.py detect-radar with several --rcs values rather than one",
+        "Explains where the required SNR comes from (Pd/Pfa, Albersheim)",
+        "Gives the answer as a range band, about 1.3 to 2.3 km",
+        "Warns that clutter, multipath and RCS aspect variation make it an optimistic estimate",
+        "Headlines the free-space band before any multipath or fluctuating-target variant, without blending them"
+      ],
+      "command": "detect-radar --pt 10 --g 30 --f 10GHz --rcs 0.01 0.1 --bw 1MHz --nf 5 --losses 6 --pulses 64 --hradar 5m --htarget 100m",
+      "checks": {
+        "required_snr_db": [
+          13.11,
+          0.01
+        ],
+        "ranges.0.free_space_range_km": [
+          1.294,
+          0.005
+        ],
+        "ranges.1.free_space_range_km": [
+          2.302,
+          0.005
+        ],
+        "radar_horizon_km": [
+          50.43,
+          0.05
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "prompt": "A drone's 2.4 GHz video downlink puts out about 20 dBm EIRP in a 10 MHz channel. My passive receiver has a 10 dBi antenna 10 m up, 6 dB NF and needs 10 dB SNR. How far out can I hear a drone at 100 m altitude?",
+      "expected_output": "Sensitivity about -88.0 dBm and allowed path loss about 118 dB. Free space gives about 7.7 km. Two-ray over average, curved ground gives continuous coverage only to about 2.7 km, where a multipath null breaks it. Lobes reach out to about 11.7 km, but that coverage is intermittent. All inside the 54 km horizon. Emitter power and duty cycle vary by model.",
+      "files": [],
+      "expectations": [
+        "Runs rfcalc.py detect-rf with --hsensor and --htarget",
+        "Reports both the free-space and two-ray ranges",
+        "Quotes about 2.7 km as continuous two-ray coverage and calls the ~11.7 km lobe intermittent, not the detection range",
+        "Cautions that emitter EIRP and duty cycle vary"
+      ],
+      "command": "detect-rf --eirp 20 --f 2.44GHz --bw 10MHz --nf 6 --g 10 --hsensor 10m --htarget 100m",
+      "checks": {
+        "sensitivity_dBm": [
+          -87.98,
+          0.01
+        ],
+        "free_space_range_km": [
+          7.744,
+          0.01
+        ],
+        "two_ray_range_km": [
+          2.68,
+          0.02
+        ],
+        "last_lobe_km": [
+          11.7,
+          0.1
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "prompt": "At 900 MHz, 3 km apart, with a 30 m base and a 1.5 m mobile, how much worse is two-ray over average ground than free space, and am I past the breakpoint?",
+      "expected_output": "Free space is 101.1 dB and two-ray over average, curved ground is about 106.5 dB, about 5.5 dB worse. The crossover is about 1.7 km, so 3 km is past the breakpoint and loss rises at about 40 dB/decade.",
+      "files": [],
+      "expectations": [
+        "Runs rfcalc.py pathloss 900MHz 3km 30m 1.5m",
+        "Gives both losses and the difference",
+        "States the crossover distance and that 3 km is beyond it"
+      ],
+      "command": "pathloss 900MHz 3km 30m 1.5m",
+      "checks": {
+        "fspl_db": [
+          101.08,
+          0.01
+        ],
+        "path_loss_db": [
+          106.55,
+          0.02
+        ],
+        "crossover_m": [
+          1697.6,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "prompt": "What's the EIRP of a 5 W radio into 1.5 dB of cable and a 3 dBi antenna, in dBm and watts?",
+      "expected_output": "EIRP is 38.49 dBm (7.06 W) and ERP is 36.34 dBm.",
+      "files": [],
+      "expectations": [
+        "Converts 5 W to 36.99 dBm before summing",
+        "Gives EIRP in both dBm and W"
+      ],
+      "command": "eirp 36.9897 --gtx 3 --ltx 1.5",
+      "checks": {
+        "eirp_dBm": [
+          38.49,
+          0.01
+        ],
+        "eirp_W": [
+          7.06,
+          0.01
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "prompt": "Point-to-point link with a clear line of sight and a strong direct path, K-factor about 10 dB. How much fade margin do I need for 99.9 %? Is it really the 30 dB everyone quotes?",
+      "expected_output": "No: 30 dB is the Rayleigh (no line-of-sight) figure. With a Rician K of 10 dB the margin for 99.9 % is about 9.5 dB.",
+      "files": [],
+      "expectations": [
+        "Runs rfcalc.py fademargin --reliability 99.9 --kfactor 10",
+        "Answers about 9.5 dB",
+        "Explains that 30 dB is the Rayleigh, no-line-of-sight case"
+      ],
+      "command": "fademargin --reliability 99.9 --kfactor 10",
+      "checks": {
+        "fade_margin_db": [
+          9.52,
+          0.02
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "prompt": "18 GHz, 12 km hop: 20 dBm, 38 dBi dishes both ends, 1 dB feeder each, -75 dBm threshold. Dishes at 40 m and 30 m, a 25 m tree line 5 km from the TX end. Rain: R0.01 = 42 mm/h, k = 0.07078, alpha = 1.0818 (vertical). LOS multipath K about 10 dB. Does it meet 99.99 %, and is the tree line a problem in sub-refractive conditions?",
+      "expected_output": "Free-space path loss is right for 38 dBi dishes: the narrow beams suppress the ground ray, so two-ray does not apply. Received about -45.1 dBm, link margin about 29.9 dB. The rain fade at 0.01 % is about 27.5 dB and the Rician 99.99 % fade margin about 13.6 dB, so rain is the binding requirement, leaving about 2.4 dB of excess margin. It meets 99.99 %, but narrowly. The tree line clears 126 % of F1 at k = 4/3 and still 96 % at k = 2/3, so there is no diffraction loss.",
+      "files": [],
+      "expectations": [
+        "Runs rfcalc.py budget with --obstacle 5km 25m and the --rain-* options",
+        "Uses free-space loss (not two-ray) for the high-gain dish link, or explains why",
+        "Identifies rain (about 27.5 dB at 0.01 %) as the limiting fade",
+        "Reports clearance at both k = 4/3 and k = 2/3",
+        "States the link meets 99.99 % with only about 2.4 dB to spare"
+      ],
+      "command": "budget --f 18GHz --d 12km --ptx 20 --gtx 38 --grx 38 --ltx 1 --lrx 1 --sens -75 --model fspl --ht 40m --hr 30m --obstacle 5km 25m --reliability 99.99 --kfactor 10 --rain-p 0.01 --rain-r001 42 --rain-k 0.07078 --rain-alpha 1.0818",
+      "checks": {
+        "rain_fade_db": [
+          27.46,
+          0.02
+        ],
+        "required_fade_margin_db": [
+          13.59,
+          0.02
+        ],
+        "excess_margin_db": [
+          2.41,
+          0.02
+        ],
+        "obstacle_clearance_pct_f1_at_k_min": [
+          96.3,
+          0.2
+        ],
+        "closes": [
+          true,
+          0
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "prompt": "Same X-band radar as before (10 W, 30 dBi, 1 MHz, NF 5, 6 dB losses, 64 coherent pulses) but treat the drone as a fluctuating Swerling 1 target, integrate 4 dwells noncoherently, and account for ground multipath with the radar 5 m up and the drone at 100 m over average ground. What range can I count on?",
+      "expected_output": "Required SNR about 16.6 dB (Shnidman, Swerling 1, 4 pulses). Free-space ranges are about 1.06 km (0.01 m^2) and 1.89 km (0.1 m^2), but multipath nulls limit continuous coverage to about 0.76 and 1.07 km; lobe peaks reach about 1.6 and 3.2 km intermittently.",
+      "files": [],
+      "expectations": [
+        "Runs rfcalc.py detect-radar with --target swerling1 --noncoh 4 --multipath and both heights",
+        "Gives continuous multipath coverage (about 0.76-1.07 km) as the dependable range",
+        "Mentions that lobe peaks extend detection intermittently and nulls create gaps",
+        "Notes the fluctuating target needs more SNR than a steady one"
+      ],
+      "command": "detect-radar --pt 10 --g 30 --f 10GHz --rcs 0.01 0.1 --bw 1MHz --nf 5 --losses 6 --pulses 64 --target swerling1 --noncoh 4 --hradar 5m --htarget 100m --multipath",
+      "checks": {
+        "required_snr_db": [
+          16.56,
+          0.02
+        ],
+        "ranges.0.multipath_range_km": [
+          0.756,
+          0.01
+        ],
+        "ranges.1.multipath_range_km": [
+          1.073,
+          0.01
+        ],
+        "ranges.1.multipath_last_lobe_km": [
+          3.19,
+          0.03
+        ]
+      }
+    }
+  ]
+}

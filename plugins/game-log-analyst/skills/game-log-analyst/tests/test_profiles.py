@@ -1,0 +1,195 @@
+"""One test group per profile, plus the generic fallback, each against an invented fixture log."""
+from conftest import kinds, ms
+
+from gamelog.profiles import PROFILES, detect_profile
+
+
+def test_unity_player_log(run_fixture):
+    events, run = run_fixture("unity/Player.log", mods=["CoolMod"])
+    assert run["profile"] == "unity" and run["clock"] == "none"
+    assert kinds(events, "session")[0]["detail"]["engine_version"] == "2021.3.8f1"
+    benign = [e for e in events if e["benign"]]
+    assert len(benign) == 2 and "optional native libraries" in benign[0]["detail"]["note"]
+    exc = kinds(events, "exception")[0]
+    assert exc["detail"]["exception"] == "NullReferenceException"
+    assert len(exc["detail"]["trace"]) >= 2
+    assert exc["mod"] == "CoolMod" and "stack trace" in exc["detail"]["mod_reason"]
+    assert kinds(events, "crash")[0]["message"] == "Crash!!!"
+    assert [e for e in kinds(events, "warning") if not e["benign"]][0]["message"].startswith("WARNING: Shader")
+    assert all(e["ts"] is None and e["ts_quality"] == "none" for e in events)
+
+
+def test_unity_exception_not_blamed_on_mod_without_evidence(run_fixture):
+    events, _ = run_fixture("unity/Player.log")
+    assert kinds(events, "exception")[0]["mod"] == ""
+
+
+def test_unreal_log_is_utc_and_groups_callstack(run_fixture):
+    events, run = run_fixture("unreal/CoolGame.log")
+    assert run["profile"] == "unreal"
+    session = kinds(events, "session")[0]
+    assert session["epoch_ms"] == ms(2026, 11, 30, 12, 0, 0, 100)
+    assert session["ts_quality"] == "stamped"
+    crash = kinds(events, "crash")[0]
+    assert crash["epoch_ms"] == ms(2026, 11, 30, 12, 0, 9)
+    assert len(crash["detail"]["trace"]) == 2 and "AHat::Tick" in crash["detail"]["trace"][0]
+    assert kinds(events, "mod_loaded")[0]["mod"] == "BigHats"
+    assert [e["message"] for e in kinds(events, "error")] == ["LogTemp: Failed to spawn actor BP_Hat"]
+    assert kinds(events, "warning")[0]["detail"]["category"] == "LogStreaming"
+
+
+def test_minecraft_latest_log_fabric(run_fixture):
+    events, run = run_fixture("minecraft/latest.log")
+    assert run["profile"] == "minecraft" and run["clock"] == "time_of_day"
+    assert run["end_ms"] == ms(2026, 11, 30, 12, 0, 0) and run["skew"] == "+0h00m"
+    assert len(kinds(events, "session")) == 1
+    assert "Player1" not in str(events)  # the account name is never kept
+    assert [e["mod"] for e in kinds(events, "mod_loaded")] == ["coolmod", "fabric-api"]
+    missing = kinds(events, "missing_dependency")[0]
+    assert missing["mod"] == "Big Hats" and missing["detail"]["dependency"] == "examplelib"
+    wrong = kinds(events, "version_mismatch")[0]
+    assert wrong["mod"] == "Old Skin" and wrong["detail"]["actual"] == "2.1.0"
+    mixin = kinds(events, "mod_load_failed")[0]
+    assert mixin["mod"] == "coolmod" and mixin["detail"]["mod_reason"] == "mixin config"
+    npe = [e for e in kinds(events, "error") if e["message"] == "Exception ticking world"][0]
+    assert npe["mod"] == "coolmod" and "com.example.coolmod" in npe["detail"]["mod_reason"]
+    assert any(e["benign"] and "Brigadier" in e["detail"]["note"] for e in events)
+    assert kinds(events, "crash")[0]["detail"]["report"].endswith("client.txt")
+
+
+def test_minecraft_crash_report(run_fixture):
+    events, run = run_fixture("minecraft/crash-2026-11-30_12.00.14-client.txt")
+    assert run["role"] == "crash_report"
+    crash = kinds(events, "crash")[0]
+    assert crash["epoch_ms"] == ms(2026, 11, 30, 12, 0, 14) and crash["ts_quality"] == "header"
+    exc = kinds(events, "exception")[0]
+    assert exc["mod"] == "Cool Mod"
+    assert kinds(events, "mod_suspected")[0]["detail"]["suspects"] == ["Cool Mod"]
+    assert {e["mod"] for e in kinds(events, "mod_loaded")} == {"Cool Mod", "Fabric API"}
+
+
+def test_source_server_log_with_sourcemod_and_lua(run_fixture):
+    events, run = run_fixture("source/L1130000.log", mods=["cooladdon"])
+    assert run["profile"] == "source" and run["clock"] == "datetime"
+    assert kinds(events, "session")[0]["epoch_ms"] == ms(2026, 11, 30, 12, 0, 0)
+    dep = kinds(events, "missing_dependency")[0]
+    assert dep["mod"] == "badplugin"
+    assert kinds(events, "mod_load_failed")[0]["mod"] == "oldplugin"
+    lua = kinds(events, "exception")[0]
+    assert lua["mod"] == "cooladdon" and len(lua["detail"]["trace"]) == 2
+    assert kinds(events, "shutdown")
+    assert any(e["benign"] for e in events)
+
+
+def test_godot_log(run_fixture):
+    events, run = run_fixture("godot/godot.log", mods=["coolmod"])
+    assert run["profile"] == "godot" and run["clock"] == "none"
+    assert kinds(events, "session")[0]["detail"]["engine_version"].startswith("4.2.1")
+    errors = [e for e in kinds(events, "error") if not e["benign"]]
+    assert errors[0]["mod"] == "coolmod" and "at: load" in errors[0]["detail"]["trace"][0]
+    script = kinds(events, "exception")[0]
+    assert script["mod"] == "coolmod" and "hat.gd" in script["detail"]["trace"][0]
+    harmless = [e for e in events if e["benign"]]
+    assert len(harmless) == 2 and "closes" in harmless[0]["detail"]["note"]
+
+
+def test_bepinex_log(run_fixture):
+    events, run = run_fixture("bepinex/LogOutput.log")
+    assert run["profile"] == "bepinex"
+    assert run["start"].startswith("2026-11-30T12:00:00")  # from the banner date
+    assert kinds(events, "session")[0]["detail"]["game"] == "CoolGame"
+    assert [e["mod"] for e in kinds(events, "mod_loaded")] == ["Cool Plugin", "Hat Plugin"]
+    assert kinds(events, "missing_dependency")[0]["mod"] == "Broken Plugin"
+    assert "com.example.lib" in kinds(events, "missing_dependency")[0]["detail"]["dependency"]
+    assert kinds(events, "mod_load_failed")[0]["mod"] == "Bad Plugin"
+    assert kinds(events, "version_mismatch")[0]["mod"] == "Old Plugin"
+    tagged = [e for e in kinds(events, "error") if e["mod"] == "Cool Plugin"]
+    assert tagged and tagged[0]["detail"]["mod_reason"] == "loader tag [Cool Plugin]"
+    unity_log = kinds(events, "exception")[0]
+    assert unity_log["mod"] == "Hat Plugin" and "stack trace" in unity_log["detail"]["mod_reason"]
+
+
+def test_melonloader_log(run_fixture):
+    events, run = run_fixture("melonloader/Latest.log")
+    assert run["profile"] == "melonloader" and run["clock"] == "time_of_day"
+    assert kinds(events, "session")[0]["detail"]["loader_version"] == "0.6.1"
+    assert [e["mod"] for e in kinds(events, "mod_loaded")] == ["Cool Mod", "Hat Mod"]
+    assert kinds(events, "missing_dependency")[0]["mod"] == "Broken Mod"
+    cool = [e for e in kinds(events, "error") if e["mod"] == "Cool Mod"]
+    assert cool and cool[0]["message"] == "Failed to spawn hat"
+    exc = kinds(events, "exception")[0]
+    assert exc["mod"] == "Hat Mod" and "stack trace" in exc["detail"]["mod_reason"]
+    assert kinds(events, "warning")[0]["mod"] == "Hat Mod"
+    assert run["end_ms"] == ms(2026, 11, 30, 12, 0, 0, 0) + 0
+
+
+def test_smapi_log(run_fixture):
+    events, run = run_fixture("smapi/SMAPI-latest.txt")
+    assert run["profile"] == "smapi"
+    assert kinds(events, "session")[0]["detail"]["game_version"] == "1.5.6"
+    assert [e["mod"] for e in kinds(events, "mod_loaded")] == ["Content Patcher", "Cool Mod", "Hat Mod"]
+    needs = kinds(events, "missing_dependency")[0]
+    assert needs["mod"] == "Fancy Mod" and needs["detail"]["dependency"] == "Example Lib"
+    assert kinds(events, "version_mismatch")[0]["mod"] == "Old Mod"
+    assert not any(e["message"].startswith("Skipped mods") for e in events)
+    crashed = [e for e in kinds(events, "error") if e["message"].startswith("Mod crashed")][0]
+    assert crashed["mod"] == "Cool Mod" and "stack trace" in crashed["detail"]["mod_reason"]
+    assert kinds(events, "crash")[0]["message"].startswith("The game crashed")
+    assert [e for e in kinds(events, "error") if e["message"] == "Failed to load texture"][0]["mod"] == "Cool Mod"
+
+
+def test_bethesda_papyrus_log(run_fixture):
+    events, run = run_fixture("bethesda/Papyrus.0.log", mods=["CoolMod"])
+    assert run["profile"] == "bethesda" and run["clock"] == "datetime"
+    session = kinds(events, "session")[0]
+    assert session["epoch_ms"] == ms(2026, 11, 30, 0, 0, 0)  # 12:00:00AM is midnight
+    err = kinds(events, "error")[0]
+    assert err["epoch_ms"] == ms(2026, 11, 30, 12, 5, 30)  # 12:05:30PM is just after noon
+    assert err["mod"] == "CoolMod" and err["detail"]["mod_reason"] == "named in the message"
+    assert "CoolMod_Quest" in err["detail"]["scripts"] and len(err["detail"]["trace"]) == 2
+    stale = [e for e in events if e["benign"]][0]
+    assert "no longer" in stale["message"] and "harmless" in stale["detail"]["note"]
+    assert [e["message"] for e in kinds(events, "warning") if not e["benign"]] == ["Something else odd happened"]
+
+
+def test_generic_fallback_iso_timestamps_and_python_traceback(run_fixture):
+    events, run = run_fixture("generic/app.log", profile="generic")
+    assert run["detected_format"] == "iso" and run["clock"] == "datetime"
+    assert kinds(events, "warning")[0]["epoch_ms"] == ms(2026, 11, 30, 12, 0, 1) - 0
+    tb = kinds(events, "exception")[0]
+    assert tb["detail"]["trace"][-1] == "ValueError: boom" and len(tb["detail"]["trace"]) == 3
+    assert kinds(events, "error")[0]["message"].endswith("Request failed")
+    assert kinds(events, "crash")[0]["epoch_ms"] == ms(2026, 11, 30, 12, 0, 4)
+
+
+def test_generic_fallback_time_of_day_crosses_midnight(run_fixture):
+    events, run = run_fixture("generic/clock-only.log", profile="generic")
+    assert run["detected_format"] == "tod" and run["clock"] == "time_of_day"
+    by_msg = {e["message"].split()[0]: e for e in events}
+    gap = by_msg["WARNING"]["epoch_ms"] - by_msg["ERROR"]["epoch_ms"]
+    assert gap == 15_000  # 23:59:55 -> 00:00:10 across midnight
+    assert by_msg["WARNING"]["epoch_ms"] == ms(2026, 11, 30, 12, 0, 0)  # newest line = last write
+
+
+def test_generic_fallback_untimed_text(run_fixture):
+    events, run = run_fixture("generic/plain.txt", profile="generic")
+    assert run["detected_format"] == "none" and run["clock"] == "none"
+    assert [e["kind"] for e in events] == ["error", "warning"]
+    assert events[0]["detail"]["trace"] == ["caused by: permission denied"]
+    assert all(e["epoch_ms"] is None for e in events)
+
+
+def test_every_profile_is_registered_and_detected_from_its_fixture():
+    assert set(PROFILES) == {"unity", "unreal", "minecraft", "source", "godot", "bepinex", "melonloader",
+                             "smapi", "bethesda", "generic"}
+    from conftest import FIXTURES
+    from gamelog import extract
+    expected = {"unity/Player.log": "unity", "unreal/CoolGame.log": "unreal", "minecraft/latest.log": "minecraft",
+                "minecraft/crash-2026-11-30_12.00.14-client.txt": "minecraft", "source/L1130000.log": "source",
+                "godot/godot.log": "godot", "bepinex/LogOutput.log": "bepinex",
+                "melonloader/Latest.log": "melonloader", "smapi/SMAPI-latest.txt": "smapi",
+                "bethesda/Papyrus.0.log": "bethesda", "generic/app.log": "generic",
+                "generic/plain.txt": "generic"}
+    for rel, name in expected.items():
+        path = FIXTURES / rel
+        assert detect_profile(path.name, extract.head_lines(path)).name == name, rel

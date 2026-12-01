@@ -1,0 +1,14 @@
+[12:00:00] [main/INFO] (FabricLoader) Loading Minecraft 1.20.1 with Fabric Loader 0.14.22
+[12:00:00] [main/INFO] (FabricLoader) Loading 2 mods:
+	- coolmod 1.2.0
+	- fabric-api 0.91.0+1.20.1
+[12:00:02] [Render thread/INFO]: Setting user: Player1
+[12:00:05] [Render thread/WARN]: Ambiguity between arguments [teleport, targets, location] and [teleport, destination]
+[12:00:10] [main/ERROR]: Mod 'Big Hats' (bighats) 2.0.0 requires version 1.5.0 or later of 'examplelib', which is missing!
+[12:00:10] [main/ERROR]: Mod 'Old Skin' (oldskin) 1.0.0 requires version 3.0 or later of 'otherlib', but only the wrong version is present: 2.1.0!
+[12:00:12] [Server thread/ERROR]: Exception ticking world
+java.lang.NullPointerException: Cannot invoke "Object.toString()" because "x" is null
+	at com.example.coolmod.CoolTicker.tick(CoolTicker.java:42) ~[coolmod-1.2.0.jar:?]
+	at net.minecraft.server.MinecraftServer.tick(MinecraftServer.java:100) ~[server.jar:?]
+[12:00:13] [main/WARN]: Mixin apply for mod coolmod failed coolmod.mixins.json:FooMixin -> net.minecraft.world.Foo: org.spongepowered.asm.mixin.injection.throwables.InjectionError
+[12:00:14] [Render thread/ERROR]: #@!@# Game crashed! Crash report saved to: #@!@# C:\Users\player\.minecraft\crash-reports\crash-2026-11-30_12.00.14-client.txt

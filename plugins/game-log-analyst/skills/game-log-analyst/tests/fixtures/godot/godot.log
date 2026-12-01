@@ -1,0 +1,12 @@
+Godot Engine v4.2.1.stable.official.b09f793f5 - https://godotengine.org
+Vulkan API 1.3.250 - Forward+ - Using Vulkan Device #0: Example GPU
+ERROR: Failed to load resource 'res://mods/coolmod/hat.tscn'.
+   at: load (core/io/resource_loader.cpp:300)
+WARNING: Node not found: "Player"
+     at: get_node (scene/main/node.cpp:1500)
+SCRIPT ERROR: Invalid call. Nonexistent function 'foo' in base 'Nil'.
+          at: _ready (res://mods/coolmod/hat.gd:12)
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2100)
+ERROR: 3 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:600)

@@ -1,0 +1,8 @@
+{
+  "name": "rf-engineering",
+  "version": "2.2.0",
+  "description": "RF and radio engineering calculator: link budgets, path loss, Fresnel/terrain diffraction, radar and drone detection range, cascades, matching, filters, Touchstone analysis and install checklists.",
+  "author": { "name": "x-salmon" },
+  "license": "MIT",
+  "homepage": "https://github.com/x-salmon/rf-engineering-skill"
+}

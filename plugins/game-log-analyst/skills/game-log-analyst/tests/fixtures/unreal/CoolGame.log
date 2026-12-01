@@ -1,0 +1,9 @@
+Log file open, 11/30/26 12:00:00
+[2026.11.30-12.00.00:100][  0]LogInit: Engine Version: 5.3.2-29314046+++UE5+Release-5.3
+[2026.11.30-12.00.01:200][  0]LogPakFile: Display: Mounting pak file ../../../CoolGame/Content/Paks/~mods/BigHats_P.pak
+[2026.11.30-12.00.02:300][  1]LogStreaming: Warning: Failed to load '/Game/Foo': Can't find file.
+[2026.11.30-12.00.03:000][ 50]LogTemp: Error: Failed to spawn actor BP_Hat
+[2026.11.30-12.00.04:000][ 60]LogTemp: Display: Player1 joined the session
+[2026.11.30-12.00.09:000][ 99]LogWindows: Error: appError called: Assertion failed: Ptr != nullptr [File:Hat.cpp] [Line: 42]
+[2026.11.30-12.00.09:010][ 99]LogWindows: Error: [Callstack] 0x00007ff6 CoolGame.exe!AHat::Tick() []
+[2026.11.30-12.00.09:020][ 99]LogWindows: Error: [Callstack] 0x00007ff6 CoolGame.exe!UWorld::Tick() []

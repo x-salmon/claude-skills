@@ -1,0 +1,13 @@
+config_version=5
+
+[application]
+config/name="Ember Trail"
+run/main_scene="res://scenes/main.tscn"
+
+[input]
+debug_skip_level={
+"deadzone": 0.5
+}
+move_left={
+"deadzone": 0.5
+}

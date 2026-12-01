@@ -1,0 +1,17 @@
+[12:00:00 INFO  SMAPI] SMAPI 3.18.6 with Stardew Valley 1.5.6 on Windows 10
+[12:00:00 INFO  SMAPI] Mods go here: C:\Users\player\Stardew\Mods
+[12:00:01 INFO  SMAPI] Loaded 3 mods:
+[12:00:01 INFO  SMAPI]    Content Patcher 1.2.3 by Example Author | patches content
+   Cool Mod 1.0.0 by Example Author | adds cool things
+   Hat Mod 2.0.0 by Example Author | adds hats
+[12:00:02 ERROR SMAPI] Skipped mods
+[12:00:02 ERROR SMAPI] --------------------------------------------------
+[12:00:02 ERROR SMAPI]    These mods could not be added to your game.
+[12:00:02 ERROR SMAPI]    - Fancy Mod 1.0.0 because it needs Example Lib to be installed.
+[12:00:02 ERROR SMAPI]    - Old Mod 0.5 because it's not compatible with the latest version of the game; update it.
+[12:00:03 ERROR Cool Mod] Failed to load texture
+[12:00:04 WARN  Cool Mod] Config value missing
+[12:00:05 ERROR SMAPI] Mod crashed on update:
+System.NullReferenceException: Object reference not set to an instance of an object
+   at CoolMod.Foo.Bar() in C:\src\Foo.cs:line 12
+[12:00:06 ERROR SMAPI] The game crashed when drawing: boom

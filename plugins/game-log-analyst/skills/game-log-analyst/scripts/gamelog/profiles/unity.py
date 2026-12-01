@@ -1,0 +1,60 @@
+"""Unity Player.log / Player-prev.log (and Editor.log). Lines carry no times; exceptions come with their stack."""
+import re
+from typing import List, Optional
+
+from gamelog.model import (
+    CLOCK_NONE, KIND_CRASH, KIND_ERROR, KIND_EXCEPTION, KIND_SESSION, KIND_WARNING, LinePrefix, Match, SourceSpec,
+)
+from gamelog.profiles.base import GameProfile, clean
+
+ENGINE_RE = re.compile(r"^Initialize engine version: (\S+)")
+EXC_RE = re.compile(r"^(?:[A-Za-z_][\w]*\.)*[A-Z]\w*Exception\b(?=[:\s(]|$)")
+FRAME_RE = re.compile(r"^(\s+at |\(Filename:|\s+--- End of|[\w.`<>+]+:[\w.<>+`]+ ?\(.*\)$|\s+\.\.\. )")
+CRASH_RE = re.compile(r"^(?:Crash!!!|Caught fatal signal|Unhandled Exception:|=* ?Unity crash|Fatal Error)", re.I)
+BENIGN = ((re.compile(r"^Fallback handler could not load library"),
+           "Unity probes optional native libraries at startup; the game does not need them"),)
+
+
+class UnityProfile(GameProfile):
+    name = "unity"
+    title = "Unity Player.log / Editor.log"
+    infra_names = ("unityengine", "unity", "assemblycsharp", "mono")
+
+    def sources(self) -> list:
+        return [
+            SourceSpec("player", ("Player.log", "Player-prev.log"),
+                       ("win:{locallow}/{company}/{game}", "linux:{xdg_config}/unity3d/{company}/{game}",
+                        "mac:{mac_logs}/{company}/{game}"), CLOCK_NONE,
+                       description="player log; rewritten each launch, the previous run becomes Player-prev.log"),
+            SourceSpec("editor", ("Editor.log", "Editor-prev.log"),
+                       ("win:{localappdata}/Unity/Editor", "linux:{xdg_config}/unity3d/Editor",
+                        "mac:{mac_logs}/Unity"), CLOCK_NONE, description="Unity editor log"),
+        ]
+
+    def sniff(self, filename: str, head_lines: List[str]) -> int:
+        if any(ENGINE_RE.match(ln) for ln in head_lines[:60]):
+            return 95
+        return 60 if filename.lower() in ("player.log", "player-prev.log") else 0
+
+    def split_line(self, spec, line: str) -> Optional[LinePrefix]:
+        line = clean(line)
+        if not line.strip() or FRAME_RE.match(line):
+            return None
+        return LinePrefix("", line)
+
+    def match(self, spec, level: str, message: str) -> Optional[Match]:
+        m = ENGINE_RE.match(message)
+        if m:
+            return Match(KIND_SESSION, "Unity " + m.group(1), detail={"engine_version": m.group(1)})
+        for rx, note in BENIGN:
+            if rx.match(message):
+                return Match(KIND_WARNING, message[:300], "warning", benign=True, detail={"note": note})
+        if CRASH_RE.match(message):
+            return Match(KIND_CRASH, message[:400], "error")
+        if EXC_RE.match(message):
+            return Match(KIND_EXCEPTION, message[:500], "error", detail={"exception": re.split(r"[:\s(]", message)[0]})
+        if re.match(r"^(?:ERROR|Error)\b[: ]", message):
+            return Match(KIND_ERROR, message[:500], "error")
+        if re.match(r"^(?:WARNING|Warning)\b[: ]", message):
+            return Match(KIND_WARNING, message[:500], "warning")
+        return None

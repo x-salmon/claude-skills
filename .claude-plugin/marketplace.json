@@ -1,7 +1,11 @@
 {
   "name": "x-salmon-skills",
-  "owner": { "name": "x-salmon" },
-  "metadata": { "description": "Claude Code skills by x-salmon" },
+  "owner": {
+    "name": "x-salmon"
+  },
+  "metadata": {
+    "description": "Claude Code skills by x-salmon"
+  },
   "plugins": [
     {
       "name": "openscad-part-designer",
@@ -14,6 +18,30 @@
       "source": "./plugins/project-handoff",
       "description": "Snapshot where a project stands (git or plain folder), write STATUS.md and a paste-ready resume prompt for the next session.",
       "category": "productivity"
+    },
+    {
+      "name": "rf-engineering",
+      "source": "./plugins/rf-engineering",
+      "description": "RF and radio engineering calculator: link budgets, path loss, terrain diffraction, radar/drone detection range, cascades, matching, filters and Touchstone analysis.",
+      "category": "engineering"
+    },
+    {
+      "name": "game-log-analyst",
+      "source": "./plugins/game-log-analyst",
+      "description": "Find, safely copy and triage game logs for any engine or mod loader (Unity, Unreal, Godot, Source, Minecraft, BepInEx, MelonLoader, SMAPI, Bethesda): errors, crashes, mod blame and timelines.",
+      "category": "gaming"
+    },
+    {
+      "name": "playtest-checklist",
+      "source": "./plugins/playtest-checklist",
+      "description": "Turn 'built, needs testing' into a manual PLAYTEST.md for any mod, game build or app, then record pass/fail results with evidence.",
+      "category": "gaming"
+    },
+    {
+      "name": "privacy-check",
+      "source": "./plugins/privacy-check",
+      "description": "Scan a skill, plugin or repo for emails, home paths, secrets, real-looking logs and private names before you publish it.",
+      "category": "security"
     }
   ]
 }

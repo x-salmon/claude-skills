@@ -1,0 +1,15 @@
+[12:00:00.000] MelonLoader v0.6.1 Open-Beta
+[12:00:00.100] Game Name: CoolGame
+[12:00:01.000] Mods (2):
+[12:00:01.001] ------------------------------
+[12:00:01.002] Cool Mod v1.0.0
+[12:00:01.003] by Someone
+[12:00:01.004] ------------------------------
+[12:00:01.005] Hat Mod v2.1.0
+[12:00:01.006] by Someone Else
+[12:00:02.000] [Cool Mod] Initialized
+[12:00:03.000] [ERROR] [Cool Mod] Failed to spawn hat
+[12:00:04.000] [ERROR] Failed to load mod 'Broken Mod': missing dependency Other.dll
+[12:00:05.000] [WARNING] [Hat Mod] low memory
+[12:00:06.000] [ERROR] [MelonLoader] System.NullReferenceException: x
+   at HatMod.Foo.Bar () [0x00000] in <abc>:0

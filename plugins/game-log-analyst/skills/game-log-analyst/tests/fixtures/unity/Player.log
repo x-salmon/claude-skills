@@ -1,0 +1,16 @@
+Initialize engine version: 2021.3.8f1 (abcdef123456)
+GfxDevice: creating device client; threaded=1
+Fallback handler could not load library /home/player/Game_Data/Mono/libdl.so
+Fallback handler could not load library /home/player/Game_Data/Mono/libpthread.so
+Loading save slot 1
+NullReferenceException: Object reference not set to an instance of an object
+  at CoolMod.Patches.InventoryPatch.Postfix (Inventory __instance) [0x00012] in <abc123>:0
+  at Game.Inventory.Update () [0x00001] in <def456>:0
+UnityEngine.Debug:LogException(Exception)
+CoolMod.Patches.InventoryPatch:Postfix(Inventory)
+
+(Filename: ./Runtime/Export/Debug/Debug.bindings.h Line: 39)
+
+WARNING: Shader Standard is not supported on this GPU
+Crash!!!
+SymbolInfo:

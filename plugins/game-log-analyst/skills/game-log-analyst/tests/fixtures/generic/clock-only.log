@@ -1,0 +1,4 @@
+[23:59:50] service starting
+[23:59:55] ERROR cannot reach database at 192.0.2.10
+[00:00:05] service recovered
+[00:00:10] WARNING cache is cold

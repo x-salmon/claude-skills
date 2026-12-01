@@ -1,0 +1,7 @@
+[11/30/2026 - 12:00:00AM] Papyrus log opened (PC)
+[11/30/2026 - 12:00:01AM] Update budget: 1.2ms (Extra tasks may be delayed)
+[11/30/2026 - 12:05:30PM] error: Cannot open store for class "CoolMod_Quest", missing file?
+stack:
+	[Active effect 1 on  (00000014)].CoolMod_Script.OnUpdate() - "CoolMod_Script.psc" Line 42
+[11/30/2026 - 12:05:31PM] warning: Property OldProp on script CoolMod_Script attached to  (000A) cannot be initialized because the script no longer contains that property
+[11/30/2026 - 12:05:32PM] warning: Something else odd happened

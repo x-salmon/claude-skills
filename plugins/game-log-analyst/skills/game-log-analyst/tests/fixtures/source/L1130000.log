@@ -1,0 +1,9 @@
+L 11/30/2026 - 12:00:00: Log file started (file "logs/L1130000.log") (game "/srv/game") (version "8754")
+L 11/30/2026 - 12:00:01: [SM] Loaded plugin goodplugin.smx
+L 11/30/2026 - 12:00:02: [SM] Plugin "badplugin.smx" failed to load: Required extension "sdkhooks" not found
+L 11/30/2026 - 12:00:03: [SM] Unable to load plugin "oldplugin.smx": Plugin was compiled for a different version
+L 11/30/2026 - 12:00:04: [ERROR] addons/cooladdon/lua/autorun/server/main.lua:12: attempt to index a nil value
+  1. doThing - addons/cooladdon/lua/autorun/server/main.lua:12
+  2. unknown - addons/cooladdon/lua/autorun/server/main.lua:30
+L 11/30/2026 - 12:00:05: Unknown command: foo
+L 11/30/2026 - 12:00:06: Log file closed

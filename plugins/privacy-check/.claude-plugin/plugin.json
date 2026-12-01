@@ -1,0 +1,9 @@
+{
+  "name": "privacy-check",
+  "version": "1.0.0",
+  "author": {
+    "name": "x-salmon"
+  },
+  "license": "MIT",
+  "description": "Before you publish a skill, plugin or repo, find anything that shouldn't go public: emails, home paths, secrets, real logs, private IDs, binaries, GPS photos and private-denylist terms. Scanner plus a judgment pass for employer/client work and private-derived fixtures."
+}

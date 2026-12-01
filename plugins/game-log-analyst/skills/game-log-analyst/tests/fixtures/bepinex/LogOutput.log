@@ -1,0 +1,14 @@
+[Message:   BepInEx] BepInEx 5.4.22.0 - CoolGame (11/30/2026 12:00:00 PM)
+[Info   :   BepInEx] Running under Unity v2021.3.8.1
+[Message:   BepInEx] Loading [Cool Plugin 1.0.0]
+[Message:   BepInEx] Loading [Hat Plugin 2.0.0]
+[Warning:   BepInEx] Skipping [Broken Plugin 0.1.0] because it has missing dependencies: com.example.lib (v1.2.0 or newer)
+[Error  :   BepInEx] Error loading [Bad Plugin 1.0.0]: System.TypeLoadException: Could not load type
+[Warning:   BepInEx] Plugin [Old Plugin 1.0.0] targets a wrong version of BepInEx (4.0 < 5.0)
+[Info   :Cool Plugin] Hello from cool
+[Error  :Cool Plugin] Failed to spawn hat
+[Error  :Unity Log] NullReferenceException: Object reference not set to an instance of an object
+Stack trace:
+HatPlugin.Patches.Foo.Bar () (at <abc>:0)
+Game.Thing.Update () (at <def>:0)
+[Warning:Cool Plugin] low health

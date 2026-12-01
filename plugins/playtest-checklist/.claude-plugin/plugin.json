@@ -1,0 +1,9 @@
+{
+  "name": "playtest-checklist",
+  "version": "1.0.0",
+  "author": {
+    "name": "x-salmon"
+  },
+  "license": "MIT",
+  "description": "Turn \"built, needs testing\" into a manual test plan (PLAYTEST.md) for a game mod, game build or app, then record pass/fail results with evidence."
+}

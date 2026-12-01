@@ -1,0 +1,9 @@
+{
+  "name": "game-log-analyst",
+  "version": "1.0.0",
+  "author": {
+    "name": "x-salmon"
+  },
+  "license": "MIT",
+  "description": "Find, safely copy and analyze any game's log files: Unity, Unreal, Minecraft, Source, Godot, BepInEx, MelonLoader, SMAPI and Papyrus profiles plus a generic fallback. Attributes errors to mods, detects crashes and triages what is probably harmless versus the likely cause."
+}
