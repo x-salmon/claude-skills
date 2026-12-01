@@ -33,6 +33,7 @@ def list_profiles() -> list:
 
 def detect_profile(filename: str, head_lines: List[str]) -> GameProfile:
     """The best-scoring profile for a file; the generic fallback when nothing recognizes it."""
+    head_lines = [ln.lstrip("﻿") for ln in head_lines]  # Unreal and others start with a BOM
     best, best_score = GenericProfile(), 0
     for cls in SPECIFIC:
         profile = cls()

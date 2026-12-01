@@ -1,6 +1,8 @@
 """Run a profile over a log: events with real timestamps, stack traces attached, mods attributed, plus one summary
 per log file (a "run")."""
 import fnmatch
+import heapq
+from collections import deque
 import hashlib
 import io
 from pathlib import Path
@@ -90,21 +92,25 @@ def _scan(profile, spec, path, user_tz, wanted_anchor):
     """First pass over the lines: records plus the clock facts the second pass needs."""
     day = clock.DayClock()
     recs, notices, dropped = [], 0, {}
+    head_cap = MAX_NOTICES // 2
+    tail = deque()  # newest notices once the head is full; oldest are evicted and only counted
     session, open_rec, last_time, timed, lines = 0, None, None, 0, 0
     abs_first = abs_last = None
     sess_last, sess_shutdown, anchor_ms = {}, {}, {}
 
     def add(m: Match, line_no, level, time, inherited, tags=()):
         nonlocal notices, open_rec
-        if m.kind in NOTICE_KINDS:
-            if notices >= MAX_NOTICES:
-                dropped[m.kind] = dropped.get(m.kind, 0) + 1
-                open_rec = None
-                return
-            notices += 1
         rec = _Rec(line_no, m, level, session, time, inherited)
         rec.tags = list(tags)
-        recs.append(rec)
+        if m.kind in NOTICE_KINDS and notices >= head_cap:
+            tail.append(rec)
+            if len(tail) > MAX_NOTICES - head_cap:
+                old = tail.popleft()
+                dropped[old.match.kind] = dropped.get(old.match.kind, 0) + 1
+        else:
+            if m.kind in NOTICE_KINDS:
+                notices += 1
+            recs.append(rec)
         open_rec = rec if m.kind in TRACE_KINDS else None
 
     for line_no, line in read_lines(path):
@@ -149,6 +155,8 @@ def _scan(profile, spec, path, user_tz, wanted_anchor):
             m.detail.get("hints") or ())
         if m.kind == KIND_SESSION and cur is not None:
             sess_last[session] = cur
+    if tail:
+        recs = list(heapq.merge(recs, tail, key=lambda r: r.line))
     return {"recs": recs, "day": day, "lines": lines, "timed": timed, "abs_first": abs_first, "abs_last": abs_last,
             "sessions": session, "sess_last": sess_last, "sess_shutdown": sess_shutdown, "dropped": dropped,
             "anchor_ms": anchor_ms.get("ms"), "last_time": last_time}

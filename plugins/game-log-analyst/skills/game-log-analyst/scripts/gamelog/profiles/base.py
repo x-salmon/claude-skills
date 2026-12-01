@@ -15,7 +15,7 @@ def tod_ms(h, m, s, ms="0") -> int:
 
 
 def clean(text: str) -> str:
-    return re.sub(r"\x1b\[[0-9;]*m", "", text).rstrip()  # strip colour codes some loaders write
+    return re.sub(r"\x1b\[[0-9;]*m", "", text).lstrip("﻿").rstrip()  # strip colour codes some loaders write
 
 
 def pack(tag: str, msg: str) -> str:

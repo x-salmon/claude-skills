@@ -6,7 +6,7 @@ from gamelog.profiles import get_profile
 from gamelog.steam import parse_library_folders
 
 
-def touch(path: Path, text="x\n") -> Path:
+def touch(path: Path, text="") -> Path:  # empty: content unknown, so the locator keeps it
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
     return path
@@ -76,12 +76,27 @@ def test_smapi_godot_papyrus_minecraft_standard_places(tmp_path):
     assert [f.path for f in res["found"]] == [docs]
 
 
-def test_missing_inputs_are_reported_not_guessed(tmp_path):
+def test_unknown_game_sweeps_every_game_folder(tmp_path):
+    a = touch(tmp_path / "home" / "AppData" / "LocalLow" / "StudioA" / "GameA" / "Player.log")
+    b = touch(tmp_path / "home" / "AppData" / "LocalLow" / "StudioB" / "GameB" / "Player.log")
     res = locate(get_profile("unity"), ctx(tmp_path, "windows"))
-    assert res["found"] == [] and res["skipped"]
-    assert "needs --" in res["skipped"][0][1]
+    assert {f.path for f in res["found"]} == {a, b}
     dirs, skipped = candidate_dirs(["game:{game_dir}/logs"], ctx(tmp_path, "windows"))
     assert dirs == [] and skipped[0][1].startswith("needs --game-dir")
+
+
+def test_same_file_name_from_another_game_is_rejected_by_content(tmp_path):
+    logs = tmp_path / "home" / "AppData" / "Roaming" / ".minecraft" / "logs"
+    real = touch(logs / "latest.log", "[12:00:01] [main/INFO]: Setting user: Player1\n")
+    touch(logs / "debug.log", "L 11/30/2026 - 12:00:00: some other engine\n")
+    found = {f.path for f in locate(get_profile("minecraft"), ctx(tmp_path, "windows"))["found"]}
+    assert real in found and logs / "debug.log" not in found
+
+
+def test_byte_order_mark_does_not_hide_an_unreal_log():
+    from gamelog.profiles import detect_profile
+    head = ["﻿Log file open, 01/02/26 20:21:09", "LogWindows: Custom abort handler registered."]
+    assert detect_profile("Game.log", head).name == "unreal"
 
 
 def test_library_folders_vdf_is_parsed():

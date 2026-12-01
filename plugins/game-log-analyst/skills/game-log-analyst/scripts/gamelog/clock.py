@@ -56,7 +56,9 @@ def shift_for(anchor: Anchor, newest_log_ms: Optional[int], line_log_ms: Optiona
     if ref is None:
         where = "a timed line" if anchor.line is None else f"a timed line at line {anchor.line}"
         raise ValueError(f"cannot anchor the log clock: the log has no {where}")
-    return anchor.epoch_ms - ref
+    shift = anchor.epoch_ms - ref
+    # A log with whole-second stamps can't carry the file time's milliseconds; don't invent them.
+    return shift - shift % 1000 if ref % 1000 == 0 else shift
 
 
 def parse_tz(text: Optional[str]) -> Optional[tzinfo]:

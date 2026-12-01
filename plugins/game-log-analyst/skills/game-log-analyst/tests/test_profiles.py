@@ -193,3 +193,28 @@ def test_every_profile_is_registered_and_detected_from_its_fixture():
     for rel, name in expected.items():
         path = FIXTURES / rel
         assert detect_profile(path.name, extract.head_lines(path)).name == name, rel
+
+
+def test_unity_bracketed_logger_levels_are_classified():
+    from gamelog.profiles import get_profile
+    unity = get_profile("unity")
+    spec = unity.sources()[0]
+    err = unity.match(spec, "", "[16:33:33] [0] [1.93] [Exception] [Unity | Error] Object reference not set")
+    warn = unity.match(spec, "", "[Warning: ExampleMod] Config value missing, using default")
+    info = unity.match(spec, "", "[Info   : ExampleMod] Loaded 3 items")
+    assert err.level == "error" and warn.level == "warning" and info is None
+
+
+def test_repeats_differing_only_in_names_or_hashes_group_together():
+    from gamelog.timeline import normalize
+    assert normalize("Requested creation of existing team 'team-1a2b3c4d:0'") == \
+        normalize("Requested creation of existing team 'team-9f8e7d6c:0'")
+    assert normalize("Codepoint '41a' declared in textures/o/0a1b2c3d4e5f60718293a4b5.png") == \
+        normalize("Codepoint 'b22c' declared in textures/o/ffeeddccbbaa998877665544.png")
+
+
+def test_second_precision_logs_do_not_gain_invented_milliseconds():
+    from gamelog import clock
+    anchor = clock.Anchor(kind="mtime", epoch_ms=1_700_000_000_646, line=None)
+    shift = clock.shift_for(anchor, newest_log_ms=43_200_000, line_log_ms=None)
+    assert (43_200_000 + shift) % 1000 == 0

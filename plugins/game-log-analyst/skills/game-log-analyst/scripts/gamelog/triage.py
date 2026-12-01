@@ -50,7 +50,7 @@ def _run_verdict(run: dict, evs: list) -> dict:
     end_line = anchor["line"] if anchor else last_line
     return {"source": run["source"], "profile": run["profile"], "verdict": verdict, "text": VERDICT_TEXT[verdict],
             "at": anchor["ts"] if anchor else None, "at_line": anchor["line"] if anchor else None,
-            "end_line": max(end_line, 1), "end_ms": anchor["epoch_ms"] if anchor and anchor["epoch_ms"] else run.get("end_ms")}
+            "end_line": max(end_line, 1), "dropped": run.get("dropped") or {}, "end_ms": anchor["epoch_ms"] if anchor and anchor["epoch_ms"] else run.get("end_ms")}
 
 
 def _in_final_stretch(e: dict, v: dict) -> bool:
@@ -96,8 +96,8 @@ def _classify(g: dict, crashed: bool) -> None:
         g.update(verdict=HARMLESS, rank=70, reason="A warning seen %d time(s); the game kept running past it." % n)
     else:
         g.update(verdict=UNCLEAR, rank=30, reason=(
-            "An error that did not end the session%s. It may have broken one feature; nothing in the log ties it "
-            "to the crash." % who))
+            "An error that did not end the session%s. It may have broken one feature%s." % (
+                who, "; nothing in the log ties it to the crash" if crashed else "")))
 
 
 def _group(events: list, verdicts: dict) -> list:
@@ -166,6 +166,10 @@ def render_markdown(t: dict) -> str:
         when = " at %s (line %d)" % (v["at"][11:19] if v["at"] else "an unknown time", v["at_line"]) if v["at_line"] else ""
         out.append("- **%s** (%s): %s%s" % (md_name(v["source"]), v["profile"], v["text"], when))
     c = t["counts"]
+    skipped = sum(sum((v.get("dropped") or {}).values()) for v in t["logs"])
+    if skipped:
+        out += ["", "> %d warning/error lines in the middle of the log were counted but not analysed (the log is "
+                "very large); the start and the end of the log are analysed in full." % skipped]
     out += ["", "%d distinct problem(s) from %d log line(s): %d likely cause, %d unclear, %d probably harmless." % (
         t["distinct_problems"], t["total_problem_events"], c[LIKELY], c[UNCLEAR], c[HARMLESS]), ""]
     if t["suspect_mods"]:

@@ -115,3 +115,14 @@ def test_timeline_has_sessions_mods_and_end_reason(run_fixture):
     assert {p["kind"] for p in session["mod_problems"]} == {"missing_dependency", "mod_load_failed", "version_mismatch"}
     md = timeline.render_markdown(tl)
     assert "Mods seen:" in md and "mod failed to load" in md
+
+
+def test_huge_log_keeps_its_last_errors_and_says_what_was_skipped(tmp_path, monkeypatch):
+    monkeypatch.setattr(extract, "MAX_NOTICES", 10)
+    lines = ["WARN noisy thing %d" % i for i in range(40)] + ["ERROR out of video memory while loading level"]
+    events, run = run_text(tmp_path, stamped(lines))
+    assert any("video memory" in e["message"] for e in events)  # the end survives the cap
+    assert sum(run["dropped"].values()) == 31
+    result = triage.build_triage(events, [run], UTC)
+    assert result["logs"][0]["verdict"] == "possible_crash"
+    assert "counted but not analysed" in triage.render_markdown(result)

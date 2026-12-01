@@ -10,6 +10,9 @@ from gamelog.profiles.base import GameProfile, clean
 ENGINE_RE = re.compile(r"^Initialize engine version: (\S+)")
 EXC_RE = re.compile(r"^(?:[A-Za-z_][\w]*\.)*[A-Z]\w*Exception\b(?=[:\s(]|$)")
 FRAME_RE = re.compile(r"^(\s+at |\(Filename:|\s+--- End of|[\w.`<>+]+:[\w.<>+`]+ ?\(.*\)$|\s+\.\.\. )")
+# Many games wrap Debug.Log: "[16:33:33] [0] [1.93] [Exception] [Unity | Error] msg" or "[Error  : Source] msg".
+BRACKET_LEVEL_RE = re.compile(
+    r"\[(?:[^\]|]*\|\s*)?(Exception|Error|Fatal|Assert|Warning|Warn)\s*(?:[:|][^\]]*)?\]", re.I)
 CRASH_RE = re.compile(r"^(?:Crash!!!|Caught fatal signal|Unhandled Exception:|=* ?Unity crash|Fatal Error)", re.I)
 BENIGN = ((re.compile(r"^Fallback handler could not load library"),
            "Unity probes optional native libraries at startup; the game does not need them"),)
@@ -53,6 +56,13 @@ class UnityProfile(GameProfile):
             return Match(KIND_CRASH, message[:400], "error")
         if EXC_RE.match(message):
             return Match(KIND_EXCEPTION, message[:500], "error", detail={"exception": re.split(r"[:\s(]", message)[0]})
+        tag = BRACKET_LEVEL_RE.search(message[:120])
+        if tag:
+            level = tag.group(1).lower()
+            if level in ("exception", "error", "fatal", "assert"):
+                kind = KIND_EXCEPTION if level == "exception" else KIND_ERROR
+                return Match(kind, message[:500], "error")
+            return Match(KIND_WARNING, message[:500], "warning")
         if re.match(r"^(?:ERROR|Error)\b[: ]", message):
             return Match(KIND_ERROR, message[:500], "error")
         if re.match(r"^(?:WARNING|Warning)\b[: ]", message):

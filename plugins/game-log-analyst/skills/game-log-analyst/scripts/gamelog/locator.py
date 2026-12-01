@@ -80,13 +80,17 @@ def _vars_for(ctx: LocateContext, kind: str, prefix: Optional[Path] = None) -> d
         v = {"home": home, "documents": home / "Documents",
              "xdg_config": Path(env["XDG_CONFIG_HOME"]) if env.get("XDG_CONFIG_HOME") else home / ".config",
              "xdg_data": Path(env["XDG_DATA_HOME"]) if env.get("XDG_DATA_HOME") else home / ".local" / "share"}
-    return {**v, "company": ctx.company, "game": ctx.game}
+    # Unknown company/game become a glob, so a bare `locate` sweeps every game
+    # instead of skipping the per-game folders.
+    return {**v, "company": ctx.company or "*", "game": ctx.game or "*"}
 
 
 def _game_dirs(ctx: LocateContext) -> list:
     dirs = [Path(d) for d in ctx.game_dirs]
     if ctx.steam_name:
         dirs += [lib / "steamapps" / "common" / ctx.steam_name for lib in ctx.libs()]
+    if not dirs:  # no game named: look in every installed Steam game
+        dirs = [lib / "steamapps" / "common" / "*" for lib in ctx.libs()]
     return dirs
 
 
@@ -132,7 +136,8 @@ def candidate_dirs(templates, ctx: LocateContext):
                 skipped.append((tpl, "needs --game-dir or --steam-name"))
                 continue
             for root in roots:
-                text, missing = _fill(rest, {"game_dir": root, "company": ctx.company, "game": ctx.game})
+                text, missing = _fill(rest, {"game_dir": root, "company": ctx.company or "*",
+                                             "game": ctx.game or "*"})
                 if text:
                     add("game folder", text)
                 else:
@@ -157,6 +162,24 @@ def _expand(text: str) -> list:
     return sorted(glob.glob(text)) if "*" in text or "?" in text else [text]
 
 
+SNIFF_BYTES = 64 * 1024
+SNIFF_LINES = 200
+
+
+def _content_matches(profile, path: Path) -> bool:
+    """File names collide across games (debug.log, L*.log), so confirm by content.
+    Empty or unreadable files (e.g. locked by the running game) are kept: we can't tell."""
+    from gamelog.profiles import detect_profile
+    try:
+        with open(str(path), "rb") as fh:
+            head = fh.read(SNIFF_BYTES).decode("utf-8", errors="replace").splitlines()[:SNIFF_LINES]
+    except OSError:
+        return True
+    if not any(line.strip() for line in head):
+        return True
+    return detect_profile(path.name, head).name == profile.name
+
+
 def find_in_dirs(profile, dirs) -> List[FoundLog]:
     """Files in the given directories that the profile's sources match."""
     found, seen = [], set()
@@ -175,6 +198,8 @@ def find_in_dirs(profile, dirs) -> List[FoundLog]:
                         if key in seen:
                             continue
                         seen.add(key)
+                        if not _content_matches(profile, path):
+                            continue
                         st = os.stat(str(path))
                         found.append(FoundLog(profile.name, spec.role, path, st.st_size, st.st_mtime_ns))
     return found

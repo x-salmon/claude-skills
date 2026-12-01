@@ -44,10 +44,12 @@ def test_locate_finds_logs_in_a_game_dir_and_reports_when_none(tmp_path, capsys)
     assert "searched" in out and "No logs found" in out
 
 
-def test_locate_json(tmp_path, capsys):
-    assert gla.main(["locate", "--profile", "unity", "--json", "--os", "windows"]) == 1
+def test_locate_json(tmp_path, capsys, monkeypatch):
+    # A game-folder-only profile with no Steam games and no --game-dir: nothing found, the reason is reported.
+    monkeypatch.setattr("gamelog.steam.library_dirs", lambda: [])
+    assert gla.main(["locate", "--profile", "bepinex", "--json", "--os", "windows"]) == 1
     data = json.loads(capsys.readouterr().out)
-    assert data[0]["profile"] == "unity" and data[0]["skipped"]
+    assert data[0]["profile"] == "bepinex" and data[0]["skipped"]
 
 
 def test_snapshot_then_parse_triage_timeline_from_the_snapshot(logs, tmp_path, capsys):

@@ -19,12 +19,14 @@ KIND_TEXT = {KIND_MOD_FAILED: "mod failed to load", KIND_MOD_MISSING_DEP: "mod i
              KIND_CRASH: "crash"}
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 _MARKUP_RE = re.compile(r"[`|*_\\\[\]<>#!~]")
-_NORMALIZE_RE = re.compile(r"0x[0-9a-fA-F]+|[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}|-?\d+(?:\.\d+)?")
+_NORMALIZE_RE = re.compile(r"0x[0-9a-fA-F]+|[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}"
+                           r"|\b(?=[0-9a-fA-F]*\d)[0-9a-fA-F]{6,}\b|-?\d+(?:\.\d+)?")
+_QUOTED_RE = re.compile(r"'[^'\n]{1,120}'|\"[^\"\n]{1,120}\"")
 
 
 def normalize(message: str) -> str:
     """'no body with net id 9013' -> 'no body with net id N' so repeats group together."""
-    return _NORMALIZE_RE.sub("N", message)
+    return _NORMALIZE_RE.sub("N", _QUOTED_RE.sub("'S'", message))
 
 
 def _visible(text) -> str:
