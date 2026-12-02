@@ -19,7 +19,7 @@ misses.
 - **preview**: contact sheet on checker, light and dark backgrounds with 1x
   tiles to judge readability.
 - **palette**: extract from an image, built-in openly usable palettes
-  (Sweetie 16, PICO-8 values, Game Boy style, CGA16, grays), export `.gpl`,
+  (PICO-8 (CC0), Game Boy style, CGA16, grays), export `.gpl`,
   `.hex`, `.pal`.
 
 ## Install
@@ -36,7 +36,7 @@ pip install -r scripts/requirements.txt
 ```
 cat > gem.txt <<'SPEC'
 name: gem
-palette: sweetie-16
+palette: pico-8
 scales: 1,8
 . = transparent
 o = #1a1c2c
@@ -53,7 +53,7 @@ oabbbbao
 ........
 SPEC
 python scripts/pixelart.py make gem.txt --out work
-python scripts/pixelart.py check work/gem.png --palette sweetie-16 --size 8x8
+python scripts/pixelart.py check work/gem.png --palette pico-8 --size 8x8
 python scripts/pixelart.py preview work/gem.png --out work/preview.png --grid
 ```
 

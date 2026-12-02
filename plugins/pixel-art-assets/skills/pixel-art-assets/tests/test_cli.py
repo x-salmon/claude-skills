@@ -19,7 +19,7 @@ def test_make_check_preview_flow(skill_dir, tmp_path):
     spec.write_text(TEXT_SPEC, encoding="utf-8")
     r = run(skill_dir, "make", spec, "--out", tmp_path / "out")
     assert r.returncode == 0, r.stderr
-    r = run(skill_dir, "check", tmp_path / "out" / "gem_x4.png", "--palette", "sweetie-16", "--json")
+    r = run(skill_dir, "check", tmp_path / "out" / "gem_x4.png", "--palette", "pico-8", "--json")
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout)["native_size"] == [8, 8]
     r = run(skill_dir, "preview", tmp_path / "out" / "gem.png", "--out", tmp_path / "p.png")

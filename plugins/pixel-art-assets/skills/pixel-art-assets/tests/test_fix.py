@@ -40,10 +40,10 @@ def test_fix_makes_check_pass(gem_png, tmp_path):
     dirty = tmp_path / "dirty.png"
     upscale(img, 4).save(dirty)
     out, log = fix_image(Image.open(dirty).convert("RGBA"), downscale="auto",
-                         alpha_threshold=128, palette=builtin("sweetie-16"))
+                         alpha_threshold=128, palette=builtin("pico-8"))
     clean = tmp_path / "clean.png"
     out.save(clean)
-    res = run_checks(clean, palette="sweetie-16")
+    res = run_checks(clean, palette="pico-8")
     assert out.size == (8, 8)
     assert not [f for f in res["findings"] if f["level"] in ("error", "warn")]
     assert any("downscale" in line for line in log)

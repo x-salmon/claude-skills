@@ -10,9 +10,9 @@ from px_make import load_spec, make, parse_text_spec, render_frames
 def test_text_spec_renders_expected_pixels():
     img = render_frames(parse_text_spec(TEXT_SPEC))[0]
     assert img.size == (8, 8)
-    assert img.getpixel((2, 0)) == (0x1a, 0x1c, 0x2c, 255)
+    assert img.getpixel((2, 0)) == (0x1d, 0x2b, 0x53, 255)
     assert img.getpixel((0, 0))[3] == 0
-    assert img.getpixel((3, 3)) == (0xf4, 0xf4, 0xf4, 255)
+    assert img.getpixel((3, 3)) == (0xff, 0xf1, 0xe8, 255)
 
 
 def test_make_writes_native_and_upscales(tmp_path):

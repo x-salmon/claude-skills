@@ -18,14 +18,14 @@ GEM = [
     "..oooo..",
     "........",
 ]
-LEGEND = {"o": "#1a1c2c", "a": "#41a6f6", "b": "#3b5dc9", "w": "#f4f4f4", ".": "transparent"}
+LEGEND = {"o": "#1d2b53", "a": "#29adff", "b": "#83769c", "w": "#fff1e8", ".": "transparent"}
 TEXT_SPEC = """name: gem
 scales: 1,4
 . = transparent
-o = #1a1c2c
-a = #41a6f6
-b = #3b5dc9
-w = #f4f4f4
+o = #1d2b53
+a = #29adff
+b = #83769c
+w = #fff1e8
 """ + "\n".join(GEM) + "\n"
 
 

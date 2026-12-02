@@ -8,7 +8,7 @@ from px_common import PixelError, flat, load_image, parse_color, to_hex
 # where it comes from. See references/palettes.md for sources and licensing.
 BUILTIN = {
     "pico-8": {
-        "source": "PICO-8 default 16 colours (Lexaloffle). Hex values only; not affiliated.",
+        "source": "PICO-8 default 16 colours (Lexaloffle), released under CC0 per the PICO-8 FAQ. Not affiliated.",
         "colors": "000000 1d2b53 7e2553 008751 ab5236 5f574f c2c3c7 fff1e8 "
                   "ff004d ffa300 ffec27 00e436 29adff 83769c ff77a8 ffccaa",
     },
@@ -20,11 +20,6 @@ BUILTIN = {
         "source": "Standard 16-colour RGBI text palette used by CGA/EGA/VGA.",
         "colors": "000000 0000aa 00aa00 00aaaa aa0000 aa00aa aa5500 aaaaaa "
                   "555555 5555ff 55ff55 55ffff ff5555 ff55ff ffff55 ffffff",
-    },
-    "sweetie-16": {
-        "source": "Sweetie 16 by GrafxKid, CC0 (public domain).",
-        "colors": "1a1c2c 5d275d b13e53 ef7d57 ffcd75 a7f070 38b764 257179 "
-                  "29366f 3b5dc9 41a6f6 73eff7 f4f4f4 94b0c2 566c86 333c57",
     },
     "mono": {
         "source": "Generated here: black and white.",

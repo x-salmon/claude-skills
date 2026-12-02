@@ -22,7 +22,7 @@ Paths below are relative to this skill's folder. Use `python3` where `python` is
 3. **Make it:** `python scripts/pixelart.py make gem.txt --out work/ --scales 1,8`
 4. **Look at it.** Run `preview` and open the PNG with the image Read tool. Judge it at the small 1x tiles too, since that is what players see.
    `python scripts/pixelart.py preview work/gem.png --out work/preview.png --grid`
-5. **Check it:** `python scripts/pixelart.py check work/gem.png --palette sweetie-16 --size 16x16 --min-padding 1`
+5. **Check it:** `python scripts/pixelart.py check work/gem.png --palette pico-8 --size 16x16 --min-padding 1`
    Exit code 1 means errors. Use `--strict` to fail on warnings, `--json` for machine-readable output.
 6. **Iterate.** Edit the grid (coordinates in findings are native `x,y`, 0-based from top-left), re-make, re-preview. Do not stop at "it passes": passing checks means it is clean, not that it is good. Compare the preview against the brief.
 7. **Deliver** the native PNG (what engines should import) and, if useful, an upscaled one for docs. Tell the user the palette used and the engine import settings (`references/engine-import.md`).
@@ -33,7 +33,7 @@ For animation: draw frames as `---`-separated grids in one spec (or separate spe
 
 ```
 name: gem              # output file name
-palette: sweetie-16    # optional; lets legend values be palette indexes
+palette: pico-8    # optional; lets legend values be palette indexes
 scales: 1,4            # optional; --scales overrides
 . = transparent        # '.' is transparent by default
 o = #1a1c2c            # #rgb, #rrggbb or #rrggbbaa

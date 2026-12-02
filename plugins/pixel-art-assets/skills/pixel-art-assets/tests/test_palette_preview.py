@@ -10,7 +10,7 @@ from px_preview import auto_scale, checkerboard, render, write_preview
 def test_builtin_sizes():
     assert len(builtin("pico-8")) == 16
     assert len(builtin("gameboy")) == 4
-    assert len(builtin("sweetie-16")) == 16
+    assert len(builtin("pico-8")) == 16
     assert len(builtin("rgb332")) == 256
 
 

@@ -12,7 +12,7 @@ def codes(res, level=None):
 
 
 def test_clean_sprite_has_no_errors_or_warnings(gem_png):
-    res = run_checks(gem_png, palette="sweetie-16", size=(8, 8), pow2=True)
+    res = run_checks(gem_png, palette="pico-8", size=(8, 8), pow2=True)
     assert not codes(res, "error") | codes(res, "warn")
     assert "outline-consistent" in codes(res)
 
