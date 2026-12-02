@@ -9,18 +9,30 @@ import argparse
 import csv
 import json
 import math
+import time
 import urllib.parse
 import urllib.request
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from itertools import pairwise
 from typing import Any
 
 from rfargs import SubParsers, dist, freq
 from rfcore import C0
+from rfterrain import delta_bullington
 
 EARTH_R_M = 6_371_000.0
 TOPO_URL = "https://api.opentopodata.org/v1/{dataset}?locations={locs}"
-TOPO_MAX_POINTS = 100
+TOPO_MAX_POINTS = 100  # public API: locations per request
+TOPO_REQUEST_GAP_S = 1.0  # public API: one request per second
+PROFILE_SPACING_M = 90.0  # inside P.1812's recommended 30-250 m profile spacing
+PROFILE_MAX_POINTS = 1000  # 10 requests; the public API allows 1000 a day
+COARSE_SPACING_M = 250.0  # P.1812's upper limit on profile spacing
+DEEP_SHADOW_DB = 100.0  # beyond this the loss figure only says "blocked"
 HTTP_TIMEOUT_S = 30
+TOPO_MAX_RESPONSE_BYTES = 2_000_000  # 100 results are about 10 kB
+SERVICE_ERROR_MAX_CHARS = 200
+K_MIN_DEFAULT = 2 / 3  # worst-case refractivity for clearance planning
+DIFFRACTION_METHOD = "delta-Bullington (ITU-R P.526-16 sec. 4.5, P.1812-7 sec. 4.3)"
 
 
 # ---------- diffraction ----------
@@ -67,43 +79,111 @@ def great_circle_points(lat1: float, lon1: float, lat2: float, lon2: float,
     return out
 
 
-def fetch_profile(lat1: float, lon1: float, lat2: float, lon2: float, n: int = TOPO_MAX_POINTS,
-                  dataset: str = "srtm30m") -> list[tuple[float, float]]:
-    n = max(2, min(n, TOPO_MAX_POINTS))
-    pts = great_circle_points(lat1, lon1, lat2, lon2, n)
+def path_length_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    return great_circle_points(lat1, lon1, lat2, lon2, 2)[-1][2]
+
+
+def sample_count(length_m: float, spacing_m: float = PROFILE_SPACING_M,
+                 max_points: int = PROFILE_MAX_POINTS) -> int:
+    """Points needed for the requested spacing, at least 3 and at most max_points."""
+    if not (math.isfinite(spacing_m) and spacing_m > 0):
+        raise ValueError("sample spacing must be a positive number")
+    if not 3 <= max_points <= PROFILE_MAX_POINTS:
+        raise ValueError(f"max points must be 3 to {PROFILE_MAX_POINTS} (the public API allows "
+                         "1000 requests a day); split longer paths or use --csv")
+    if not (math.isfinite(length_m) and length_m > 0):
+        raise ValueError("path length must be a positive number")
+    return max(3, min(max_points, math.ceil(length_m / spacing_m) + 1))
+
+
+def _fetch_batch(pts: Sequence[tuple[float, float, float]], dataset: str) -> list[float]:
     locs = "|".join(f"{la:.6f},{lo:.6f}" for la, lo, _ in pts)
     url = TOPO_URL.format(
         dataset=urllib.parse.quote(dataset), locs=urllib.parse.quote(locs, safe=",|.")
     )
     req = urllib.request.Request(url, headers={"User-Agent": "rf-engineering-skill"})
     with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_S) as resp:
-        data = json.load(resp)
+        body = resp.read(TOPO_MAX_RESPONSE_BYTES + 1)
+    if len(body) > TOPO_MAX_RESPONSE_BYTES:
+        raise ValueError("elevation service response is too large")
+    return parse_elevations(json.loads(body), len(pts))
+
+
+def _clean(text: object) -> str:
+    """Upstream text for an error message: printable characters only, truncated."""
+    s = "".join(ch for ch in str(text) if ch.isprintable())
+    return s[:SERVICE_ERROR_MAX_CHARS]
+
+
+def parse_elevations(data: Any, expected: int) -> list[float]:
+    """Validate an OpenTopoData response and return its elevations in order."""
+    if not isinstance(data, dict):
+        raise ValueError("elevation service returned an unexpected response")
     if data.get("status") != "OK":
-        raise ValueError(f"elevation service error: {data.get('error', data.get('status'))}")
-    elev = [r.get("elevation") for r in data["results"]]
-    if len(elev) != len(pts):
-        raise ValueError(f"elevation service returned {len(elev)} of {len(pts)} points")
+        raise ValueError("elevation service error: "
+                         + _clean(data.get("error", data.get("status"))))
+    results = data.get("results")
+    if not isinstance(results, list) or not all(isinstance(r, dict) for r in results):
+        raise ValueError("elevation service returned an unexpected response")
+    if len(results) != expected:
+        raise ValueError(f"elevation service returned {len(results)} of {expected} points")
+    elev = [r.get("elevation") for r in results]
     if any(e is None for e in elev):
         raise ValueError("elevation service returned gaps (sea or outside dataset)")
-    return [(d, float(e)) for (_, _, d), e in zip(pts, elev, strict=False)]
+    if not all(isinstance(e, int | float) and math.isfinite(e) for e in elev):
+        raise ValueError("elevation service returned a non-numeric height")
+    return [float(e) for e in elev]
+
+
+def fetch_profile(lat1: float, lon1: float, lat2: float, lon2: float,
+                  spacing_m: float = PROFILE_SPACING_M, max_points: int = PROFILE_MAX_POINTS,
+                  dataset: str = "srtm30m",
+                  pause: Callable[[float], None] = time.sleep) -> list[tuple[float, float]]:
+    """Heights every spacing_m along the great circle, in batches the public API accepts.
+
+    OpenTopoData's public API takes 100 locations per request and one request per second,
+    so a 1000-point profile takes about 10 s.
+    """
+    for lat, lon in ((lat1, lon1), (lat2, lon2)):
+        if not (math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90
+                and -180 <= lon <= 180):
+            raise ValueError("coordinates must be latitude -90..90 and longitude -180..180")
+    n = sample_count(path_length_m(lat1, lon1, lat2, lon2), spacing_m, max_points)
+    pts = great_circle_points(lat1, lon1, lat2, lon2, n)
+    elev: list[float] = []
+    for start in range(0, n, TOPO_MAX_POINTS):
+        if start:
+            pause(TOPO_REQUEST_GAP_S)
+        elev.extend(_fetch_batch(pts[start:start + TOPO_MAX_POINTS], dataset))
+    return [(d, e) for (_, _, d), e in zip(pts, elev, strict=True)]
 
 
 def load_profile_csv(path: str) -> list[tuple[float, float]]:
+    """Rows of distance_m,elevation_m (a header or # comments are skipped), sorted by distance."""
     rows = []
     with open(path, newline="", encoding="utf-8") as fh:
-        for row in csv.reader(fh):
+        for line_no, row in enumerate(csv.reader(fh), start=1):
             if not row or row[0].strip().lower().startswith(("d", "#")):
                 continue
-            rows.append((float(row[0]), float(row[1])))
+            try:
+                d, e = float(row[0]), float(row[1])
+            except (IndexError, ValueError):
+                raise ValueError(f"{path} line {line_no}: expected distance_m,elevation_m"
+                                 ) from None
+            if not (math.isfinite(d) and math.isfinite(e)):
+                raise ValueError(f"{path} line {line_no}: values must be finite numbers")
+            rows.append((d, e))
     if len(rows) < 3:
         raise ValueError("profile needs at least 3 points (distance_m, elevation_m)")
-    return sorted(rows)
+    rows.sort()
+    for (d0, _), (d1, _) in pairwise(rows):
+        if d1 == d0:
+            raise ValueError(f"{path}: two rows at distance {d0:g} m")
+    return rows
 
 
-def analyze_profile(profile: Sequence[tuple[float, float]], f_hz: float, h_tx_m: float,
-                    h_rx_m: float, k: float = 4 / 3, clutter_m: float = 0.0) -> dict[str, Any]:
-    """LOS clearance, first-Fresnel clearance and Deygout diffraction over a terrain profile."""
-    lam = C0 / f_hz
+def _clearance_points(profile: Sequence[tuple[float, float]], lam: float, h_tx_m: float,
+                      h_rx_m: float, k: float, clutter_m: float) -> list[dict[str, float]]:
     total = profile[-1][0] - profile[0][0]
     d0 = profile[0][0]
     re = k * EARTH_R_M
@@ -112,25 +192,78 @@ def analyze_profile(profile: Sequence[tuple[float, float]], f_hz: float, h_tx_m:
     pts = []
     for d, e in profile[1:-1]:
         x = d - d0
-        bulge = x * (total - x) / (2 * re)
-        ground = e + bulge + clutter_m
+        ground = e + x * (total - x) / (2 * re) + clutter_m
         los = y_tx + (y_rx - y_tx) * x / total
         r1 = math.sqrt(lam * x * (total - x) / total)
         pts.append({"d_m": x, "terrain_m": e, "effective_m": ground, "los_m": los,
                     "clearance_m": los - ground, "f1_m": r1,
                     "clearance_f1": (los - ground) / r1})
-    worst = min(pts, key=lambda p: p["clearance_f1"])
-    diff = deygout([(p["d_m"], p["effective_m"]) for p in pts], 0.0, y_tx, total, y_rx, lam)
+    return pts
+
+
+def analyze_profile(profile: Sequence[tuple[float, float]], f_hz: float, h_tx_m: float,
+                    h_rx_m: float, k: float = 4 / 3, clutter_m: float = 0.0,
+                    k_min: float | None = K_MIN_DEFAULT, pol: str = "v",
+                    sea_fraction: float = 0.0) -> dict[str, Any]:
+    """LOS and first-Fresnel clearance plus terrain diffraction over a profile.
+
+    profile = [(distance_m, elevation_m)] including both ends; antenna heights are above
+    ground. The headline loss is delta-Bullington; Deygout (3 edges) is given alongside.
+    """
+    if len(profile) < 3:
+        raise ValueError("profile needs at least 3 points (distance_m, elevation_m)")
+    if min(h_tx_m, h_rx_m) <= 0:
+        raise ValueError("antenna heights above ground must be positive")
+    if any(b[0] <= a[0] for a, b in pairwise(profile)):
+        raise ValueError("profile distances must increase strictly")
+    if not all(math.isfinite(d) and math.isfinite(e) for d, e in profile):
+        raise ValueError("profile values must be finite numbers")
+    lam = C0 / f_hz
+    total = profile[-1][0] - profile[0][0]
+    d_km = [d / 1e3 for d, _ in profile]
+    h_m = [e for _, e in profile]
+
+    def at(kk: float) -> tuple[list[dict[str, float]], dict[str, float], dict[str, Any], float]:
+        pts = _clearance_points(profile, lam, h_tx_m, h_rx_m, kk, clutter_m)
+        worst = min(pts, key=lambda p: p["clearance_f1"])
+        db = delta_bullington(d_km, h_m, h_tx_m, h_rx_m, f_hz / 1e9, kk * EARTH_R_M / 1e3,
+                              clutter_m, pol, sea_fraction)
+        dey = deygout([(p["d_m"], p["effective_m"]) for p in pts], 0.0, profile[0][1] + h_tx_m,
+                      total, profile[-1][1] + h_rx_m, lam)
+        return pts, worst, db, dey
+
+    pts, worst, db, dey = at(k)
     fspl = 20 * math.log10(4 * math.pi * total / lam)
-    return {
-        "path_km": total / 1e3, "k_factor": k, "lambda_m": lam,
+    out: dict[str, Any] = {
+        "path_km": total / 1e3, "samples": len(profile),
+        "sample_spacing_m": total / (len(profile) - 1), "k_factor": k, "lambda_m": lam,
         "worst_point_km": worst["d_m"] / 1e3, "worst_clearance_m": worst["clearance_m"],
         "worst_clearance_pct_F1": 100 * worst["clearance_f1"],
         "line_of_sight": worst["clearance_m"] > 0,
         "meets_60pct_F1": worst["clearance_f1"] >= 0.6,
-        "diffraction_loss_db": diff, "fspl_db": fspl,
-        "total_path_loss_db": fspl + diff, "points": pts,
+        "diffraction_method": DIFFRACTION_METHOD,
+        "diffraction_loss_db": db["Ld_db"], "fspl_db": fspl,
+        "total_path_loss_db": fspl + db["Ld_db"],
+        "bullington_terrain_db": db["Lbulla_db"], "spherical_earth_db": db["Ldsph_db"],
+        "deygout_loss_db": dey,
     }
+    if k_min is not None:
+        _, worst_min, db_min, dey_min = at(k_min)
+        out.update({"k_min": k_min, "worst_clearance_pct_F1_at_k_min":
+                    100 * worst_min["clearance_f1"],
+                    "worst_point_km_at_k_min": worst_min["d_m"] / 1e3,
+                    "line_of_sight_at_k_min": worst_min["clearance_m"] > 0,
+                    "diffraction_loss_db_at_k_min": db_min["Ld_db"],
+                    "deygout_loss_db_at_k_min": dey_min})
+    if db["Ld_db"] > DEEP_SHADOW_DB:
+        out["diffraction_note"] = (f"over {DEEP_SHADOW_DB:.0f} dB of diffraction: the path is "
+                                   "deep in shadow and the figure is an extrapolation; treat "
+                                   "it as blocked")
+    if out["sample_spacing_m"] > COARSE_SPACING_M:
+        out["spacing_note"] = (f"samples are {out['sample_spacing_m']:.0f} m apart; ridges "
+                               "narrower than that can be missed (refetch with --spacing 90m)")
+    out["points"] = pts
+    return out
 
 
 def deygout(pts: Sequence[tuple[float, float]], xa: float, ya: float, xb: float, yb: float,
@@ -216,17 +349,11 @@ def register(sp: SubParsers) -> None:
     a.add_argument("h", type=dist, help="edge height above the LOS line (negative = below)")
     a.set_defaults(func=lambda x: knife_edge(x.f, x.d1, x.d2, x.h))
 
-    a = sp.add_parser("profile", help="terrain path: LOS, Fresnel clearance, Deygout loss")
+    a = sp.add_parser("profile",
+                      help="terrain path: clearance at k and k_min, delta-Bullington loss")
     a.add_argument("f", type=freq)
-    a.add_argument("--csv", help="profile CSV: distance_m,elevation_m")
-    a.add_argument("--fetch", nargs=4, type=float, metavar=("LAT1", "LON1", "LAT2", "LON2"),
-                   help="download SRTM heights from opentopodata.org")
-    a.add_argument("--htx", type=dist, required=True, help="TX antenna height above ground")
-    a.add_argument("--hrx", type=dist, required=True)
-    a.add_argument("--k", type=float, default=4 / 3)
-    a.add_argument("--clutter", type=dist, default=0.0, help="trees/buildings added to terrain")
+    profile_args(a)
     a.add_argument("--points", action="store_true", help="include every sample in output")
-    a.add_argument("--save", help="write the fetched profile to CSV")
     a.set_defaults(func=_profile_cmd)
 
     a = sp.add_parser("rain", help="rain fade for a terrestrial link (P.530 / P.838 / P.837)")
@@ -251,17 +378,55 @@ def register(sp: SubParsers) -> None:
     a.set_defaults(func=lambda x: gas_link(x.f / 1e9, x.d / 1e3, x.rho, x.p, x.t))
 
 
-def _profile_cmd(x: argparse.Namespace) -> dict[str, Any]:
+def profile_args(a: argparse.ArgumentParser, heights: bool = True,
+                 csv_flag: str = "--csv") -> None:
+    """Profile source and terrain options, shared by `profile` and `budget --profile`."""
+    src = a.add_mutually_exclusive_group()
+    src.add_argument(csv_flag, dest="csv",
+                     help="profile CSV: distance_m,elevation_m (TX end first)")
+    src.add_argument("--fetch", nargs=4, type=float, metavar=("LAT1", "LON1", "LAT2", "LON2"),
+                     help="download SRTM heights from opentopodata.org (sends coordinates)")
+    a.add_argument("--spacing", type=dist, default=PROFILE_SPACING_M,
+                   help="fetch sample spacing (default 90 m)")
+    a.add_argument("--max-points", type=int, default=PROFILE_MAX_POINTS,
+                   help="fetch at most this many samples (100 per request, 1 request/s)")
+    a.add_argument("--save", help="write the fetched profile to CSV")
+    if heights:
+        a.add_argument("--htx", type=dist, required=True, help="TX antenna height above ground")
+        a.add_argument("--hrx", type=dist, required=True, help="RX antenna height above ground")
+        a.add_argument("--k", type=float, default=4 / 3)
+        a.add_argument("--kmin", type=float, default=K_MIN_DEFAULT,
+                       help="worst-case k for the second clearance check (default 2/3)")
+        a.add_argument("--pol", choices=["h", "v"], default="v")
+    a.add_argument("--clutter", type=dist, default=0.0, help="trees/buildings added to terrain")
+    a.add_argument("--sea", type=float, default=0.0,
+                   help="fraction of the path over sea (spherical-earth term only)")
+
+
+def load_profile_arg(x: argparse.Namespace) -> list[tuple[float, float]] | None:
+    """The profile from the CSV option or --fetch (saving with --save), or None if neither."""
+    if x.save and not x.fetch:
+        raise ValueError("--save stores a fetched profile; it needs --fetch")
+    if x.save and not x.save.lower().endswith(".csv"):
+        raise ValueError("--save writes a profile CSV; give a path ending in .csv")
     if x.csv:
-        prof = load_profile_csv(x.csv)
-    elif x.fetch:
-        prof = fetch_profile(*x.fetch)
-        if x.save:
-            with open(x.save, "w", newline="", encoding="utf-8") as fh:
-                csv.writer(fh).writerows([("distance_m", "elevation_m"), *prof])
-    else:
+        return load_profile_csv(x.csv)
+    if not x.fetch:
+        return None
+    lat1, lon1, lat2, lon2 = x.fetch
+    prof = fetch_profile(lat1, lon1, lat2, lon2, spacing_m=x.spacing, max_points=x.max_points)
+    if x.save:
+        with open(x.save, "w", newline="", encoding="utf-8") as fh:
+            csv.writer(fh).writerows([("distance_m", "elevation_m"), *prof])
+    return prof
+
+
+def _profile_cmd(x: argparse.Namespace) -> dict[str, Any]:
+    prof = load_profile_arg(x)
+    if prof is None:
         raise ValueError("give --csv FILE or --fetch LAT1 LON1 LAT2 LON2")
-    out = analyze_profile(prof, x.f, x.htx, x.hrx, x.k, x.clutter)
+    out = analyze_profile(prof, x.f, x.htx, x.hrx, x.k, x.clutter, x.kmin,
+                          x.pol, x.sea)
     if not x.points:
         out.pop("points")
     return out

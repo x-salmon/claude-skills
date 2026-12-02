@@ -16,6 +16,9 @@ EXAMPLES = [
     ("How far can two 30 m masts see each other?", "horizon 30m 30m"),
     ("Is a 6 GHz backhaul blocked by a 25 m tree line 4 km from one end of a 12 km hop?",
      "knife 6GHz 4km 8km 5m"),
+    ("Does a 32 km, 6 GHz hop clear a ridge, including at k = 2/3? (profile in evals/files)",
+     ("budget --f 6GHz --ptx 30 --gtx 30 --grx 30 --sens -78 --ht 35m --hr 35m "
+      "--profile evals/files/ridge_path.csv --reliability 99.99 --kfactor 6")),
     ("Rain fade for a 15 km, 23 GHz link at 99.99 % availability (temperate climate)",
      "rain 23GHz 15km --r001 42 --k 0.1284 --alpha 0.9630"),
     ("What does this receiver chain do to sensitivity and dynamic range?",

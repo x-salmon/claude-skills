@@ -63,7 +63,36 @@ OET-65 ground reflection factor 2.56 applied to S = EIRP/(4 pi d^2) by default.
 
 ## Diffraction and ITU-R
 - Knife edge (P.526): v = h sqrt(2 (d1+d2) / (lambda d1 d2)); J(v) = 6.9 + 20 log(sqrt((v-0.1)^2+1) + v - 0.1) for v > -0.78
-- Deygout: the main edge, then the worst edge on each side of it (depth 2)
+- Deygout: the main edge, then the worst edge on each side of it (depth 2). Reported as a labelled
+  row only: it adds each edge's loss and overstates closely spaced edges.
+
+### Terrain profiles: delta-Bullington (P.526-16 sec. 4.5, P.1812-7 sec. 4.3)
+Units: d in km, heights in m amsl, f in GHz, Ce = 1/ae (ae = k x 6371 km).
+- Bullington: Stim = max[(h_i + 500 Ce d_i (d - d_i) - hts) / d_i]; Str = (hrs - hts)/d.
+  LOS (Stim < Str): v = max[(h_i + 500 Ce d_i (d-d_i) - (hts (d-d_i) + hrs d_i)/d) sqrt(0.002 d / (lambda d_i (d-d_i)))].
+  Otherwise Srim = max[(h_i + 500 Ce d_i (d-d_i) - hrs)/(d - d_i)], d_bp = (hrs - hts + Srim d)/(Stim + Srim) and
+  v_b at d_bp. Luc = J(v); Lbull = Luc + (1 - e^(-Luc/6)) (10 + 0.02 d). The second term is an empirical
+  correction for real (rounded) terrain, so a single ideal knife edge reads higher than J(v). For one sharp
+  obstacle (a building edge, a tower) use `knife` or `budget --obstacle`.
+- Smooth-earth heights hstd, hsrd: least-squares line through the terrain (P.1812 Att. 1 eqs. 85-88),
+  lowered under any obstruction (eqs. 89-90), capped at ground height at each end (eq. 91).
+- Lbulla = Bullington on the real profile (terrain + clutter at the intermediate points);
+  Lbulls = Bullington with every height set to 0 and antennas at hts - hstd, hrs - hsrd.
+- Ldsph, spherical earth: d_los = sqrt(2 ae)(sqrt(0.001 hte) + sqrt(0.001 hre)). Beyond d_los use the
+  first-term loss Ldft = -F(X) - G(Yt) - G(Yr) (eqs. 29-36; land er = 22, s = 0.003 S/m, sea er = 80,
+  s = 5 S/m, mixed by the sea fraction). Inside it, interpolate (1 - hse/hreq) Ldft(aem) with
+  hreq = 17.456 sqrt(dse1 dse2 lambda / d) (eqs. 23-27).
+- Ld = Lbulla + max(Ldsph - Lbulls, 0) (eq. 39). This adds earth curvature loss that the single
+  equivalent edge misses, without counting the terrain twice.
+- Validation: tests/data/p1812_validation.json holds five ITU-R Study Group 3 paths (1, 10, 100 and
+  235 km at 95.3 MHz, one 91 % over sea) with the values logged by the ITU-R reference implementation
+  (Py1812, I. Stevanovic). hstd, hsrd, Lbulla, Lbulls, Ldsph and Ld agree within 0.001 dB at both
+  ae (median) and a_beta = 3 x 6371 km. These cases are horizontal polarisation at VHF, where the
+  polarisation and sea terms barely matter; those branches are checked by property tests only.
+- Clearance planning: report clearance at k = 4/3 and at k_min = 2/3. A common rule is 60 % F1 at
+  k = 4/3 and 30 % F1 at k = 2/3 (or grazing at k_min on short paths).
+- Sampling: fetched profiles default to 90 m spacing (P.1812 asks for 30-250 m). Coarser profiles
+  get a `spacing_note`, because a ridge narrower than the spacing can be missed.
 - Rain (P.530-17): gamma = k R^alpha; A001 = gamma d r, with r = 1/(0.477 d^0.633 R^(0.073 alpha) f^0.123 - 10.579 (1 - e^(-0.024 d)))
 - A_p = A001 C1 p^-(C2 + C3 log p); C0 = 0.12 + 0.4 log((f/10)^0.8) for f >= 10 GHz, else 0.12
 

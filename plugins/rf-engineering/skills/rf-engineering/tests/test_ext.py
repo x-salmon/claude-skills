@@ -49,8 +49,11 @@ class Diffraction(unittest.TestCase):
         r = pa.analyze_profile(pa.load_profile_csv(path), 1e9, 10, 10, k=1e9)
         os.unlink(path)
         self.assertFalse(r["line_of_sight"])
-        expect = pa.knife_edge(1e9, 5000, 5000, 30)["loss_db"]
-        self.assertAlmostEqual(r["diffraction_loss_db"], expect, places=6)
+        j = pa.knife_edge(1e9, 5000, 5000, 30)["loss_db"]
+        self.assertAlmostEqual(r["deygout_loss_db"], j, places=6)
+        # Bullington on one edge is J(v) plus the P.526 eq. 21 correction for real terrain
+        self.assertAlmostEqual(r["bullington_terrain_db"],
+                               j + (1 - math.exp(-j / 6)) * (10 + 0.02 * 10), places=3)
 
     def test_great_circle_endpoints(self) -> None:
         pts = pa.great_circle_points(51.5, -0.12, 48.85, 2.35, 5)

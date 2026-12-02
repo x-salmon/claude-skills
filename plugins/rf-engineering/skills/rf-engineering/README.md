@@ -29,7 +29,7 @@ python scripts/rfplot.py smith antenna.s1p --out smith.png
 | Link budget / detection | eirp, sens, fademargin (Rayleigh/Rician), pathloss (two-ray over real, curved ground), clearance (obstacle vs F1 at k and k_min), budget (fading + rain + obstacle, max range, horizon), detect-radar (Albersheim/Shnidman Swerling 0-4, ground multipath lobing), detect-rf (passive emitter range) |
 | Units | convert, dbsum, wavelength, eseries, global `--snap E12/E24/E96` |
 | Links / propagation | fspl, link, fresnel, horizon, tworay, hata (Okumura-Hata + COST-231), field, doppler |
-| Terrain / ITU-R | profile (SRTM fetch + Deygout), knife (P.526), rain (P.530/P.838/P.837), gas (P.676) |
+| Terrain / ITU-R | profile (SRTM fetch or CSV, delta-Bullington, k = 2/3 check), knife (P.526), rain (P.530/P.838/P.837), gas (P.676) |
 | Receivers | noise, nftemp, cascade (Friis NF + IP3 + SFDR), imd, jitter, recipmix, mixer (image + spur plan) |
 | Digital comms | ber (PSK/QAM/FSK/OOK, required Eb/N0, occupied BW), shannon |
 | Satellite / radar | look, satlink, tsys, orbit, polloss, radar |
@@ -123,14 +123,16 @@ See **[docs/examples.md](docs/examples.md)** for 31 worked problems with real ou
 `tools/gen_examples.py`, so the outputs always match the code.
 
 ## Validation
-136 tests run in CI on Linux and Windows, with Python 3.10 and 3.13, both with and without the optional extras,
+170 tests run in CI on Linux and Windows, with Python 3.10 and 3.13, both with and without the optional extras,
 plus a ruff lint job. All modules are type-annotated and mypy-clean.
 They check against published values: kT = -174 dBm/Hz, FSPL, the Matthaei Chebyshev and Bessel tables,
 P.526 knife-edge (6 dB at grazing), P.838 coefficients, Hata, BPSK 9.6 dB at 1e-5, the Shannon limit, ISS orbit,
 patch dimensions (Balanis), LMR datasheet points, Rayleigh margins (20 dB at 99 %, 30 dB at 99.9 %), the
 Brewster-angle null, earth bulge d1 d2 / (12.74 k), the Marcum Q function and a Rician Monte Carlo, the curved-earth
 reflection point (equal grazing angles, flat-earth limit), multipath lobe peaks doubling radar range, and
-Albersheim/Shnidman against an exact square-law Swerling 0 computed in the test (13.18 / 5.27 dB) and exact Swerling 1 (21.1 dB). Matching networks are checked by building the network
+Albersheim/Shnidman against an exact square-law Swerling 0 computed in the test (13.18 / 5.27 dB) and exact Swerling 1 (21.1 dB),
+and delta-Bullington terrain diffraction against the ITU-R P.1812 reference implementation on five ITU-R Study Group 3
+validation paths (1 to 235 km, within 0.001 dB). Matching networks are checked by building the network
 and confirming it presents the source impedance. Stub solutions check their own answers.
 
 ## Evals
@@ -145,7 +147,10 @@ so the expected answers can't drift from the code.
 - Two-ray assumes smooth ground. Past the reflection horizon it uses the direct ray only (flagged), and beyond the radio
   horizon you need `profile`. Detection ranges ignore clutter and terrain masking, so treat them as upper bounds.
 - Elliptic gives order and notches but no LC element synthesis. ITU-R P.1546 is not included.
-- `profile --fetch` sends coordinates to opentopodata.org. Use `--csv` for sites you can't share.
+- `profile --fetch` sends coordinates to opentopodata.org. Use `--csv` for sites you can't share. The public API
+  takes 100 points a request and one request a second, so the default 90 m spacing on a 40 km path takes
+  about 5 s. Terrain diffraction is delta-Bullington (ITU-R P.526 / P.1812), checked against the ITU-R
+  reference implementation on five validation paths; Deygout is shown alongside for comparison.
 - Keep private site data in `references/site-local.md`, which git ignores.
 
 MIT licensed.

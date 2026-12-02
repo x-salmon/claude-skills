@@ -1,6 +1,6 @@
 ---
 name: rf-engineering
-description: RF and radio engineering calculator with references. Use for any RF math or radio-system question - dBm/W/uV conversions, link budgets (EIRP, sensitivity, Rayleigh/Rician fade margin, obstacle diffraction, rain outage, max range), path loss (free-space, Hata, two-ray over real curved ground), Fresnel clearance at an obstacle (k = 4/3 and 2/3), radar and passive-RF detection range for small aircraft/drones (Albersheim, Shnidman Swerling 0-4, ground multipath lobing), terrain path profiles with knife-edge/Deygout diffraction, ITU-R rain fade (P.530/P.838) and gas absorption (P.676), Fresnel zones and radio horizon, BER/Eb/N0/Shannon capacity, satellite look angles/G/T/C/N0/orbit Doppler, radar range equation, polarization loss, phase noise to jitter, reciprocal mixing, mixer spur/image planning, Bessel/elliptic filters, Pi/T/stub matching, E-series parts, antenna arrays/isolation/helix/patch, plots (Smith, path profile), noise floor and sensitivity, Friis noise/IP3 cascades, IMD products, VSWR/return loss/mismatch, coax cable loss, microstrip/coax impedance, L-matching, LC filter design, antenna gain/aperture, field strength, Doppler, FCC RF exposure (MPE), aviation VHF 8.33/25 kHz channel names, Touchstone .s1p/.s2p sweep analysis, spectrum-analyzer/sig-gen control over VISA, and install/test checklists (grounding, connector torque, sweep acceptance, FAT/SAT).
+description: RF and radio engineering calculator with cited references. Use for any RF math or radio-system question - dBm/W/uV conversion, link budgets (EIRP, sensitivity, Rayleigh/Rician fade margin, rain outage, max range), path loss (free space, Hata, two-ray over curved ground), terrain profiles (SRTM or CSV) with delta-Bullington diffraction and Fresnel clearance at k = 4/3 and 2/3, radar and passive-RF drone detection range (Swerling, multipath), ITU-R rain and gas loss, radio horizon, BER/Eb/N0/Shannon, satellite look angles, G/T and Doppler, noise figure and IP3 cascades, IMD, mixer spurs, phase noise to jitter, filters (LC, Bessel, elliptic), matching (L/Pi/T/stub), VSWR and return loss, coax loss, microstrip, antennas and arrays, RF exposure (MPE), aviation VHF 8.33 kHz channels, Touchstone .s1p/.s2p sweeps, VISA instrument control, Smith and profile plots, and install/test checklists (grounding, torque, sweep acceptance, FAT/SAT).
 ---
 
 # RF engineering
@@ -49,7 +49,7 @@ command for structured output. `rfcalc.py <cmd> -h` lists every option.
 | Task | Command |
 |---|---|
 | Knife-edge diffraction (P.526) | `knife 1GHz 5km 5km 10m` (h = edge height above LOS) |
-| Terrain profile + Deygout | `profile 6GHz --fetch LAT1 LON1 LAT2 LON2 --htx 30m --hrx 30m --save p.csv`, or `--csv p.csv` |
+| Terrain profile (delta-Bullington, k = 4/3 and 2/3) | `profile 6GHz --fetch LAT1 LON1 LAT2 LON2 --htx 30m --hrx 30m --save p.csv`, or `--csv p.csv` |
 | Rain fade (P.530/P.838/P.837) | `rain 23GHz 15km --p 0.01 --lat 40 --lon -105`, or `--r001 42 --k .. --alpha ..` |
 | Gas absorption (P.676) | `gas 60GHz 1km` |
 
@@ -95,11 +95,15 @@ command for structured output. `rfcalc.py <cmd> -h` lists every option.
 | Radar detection range vs RCS | `detect-radar --pt 10 --g 30 --f 10GHz --rcs 0.01 0.1 --bw 1MHz --nf 5 --losses 6 --pulses 64 --hradar 5m --htarget 100m` |
 | ...fluctuating target + multipath | add `--target swerling1 --noncoh 4 --multipath` |
 | Microwave hop with rain + tree line | `budget --f 18GHz --d 12km --ptx 20 --gtx 38 --grx 38 --ltx 1 --lrx 1 --sens -75 --model fspl --ht 40m --hr 30m --obstacle 5km 25m --reliability 99.99 --kfactor 10 --rain-p 0.01 --rain-r001 42 --rain-k 0.07078 --rain-alpha 1.0818` |
+| Microwave hop over a terrain profile | `budget --f 6GHz --ptx 30 --gtx 30 --grx 30 --sens -78 --ht 35m --hr 35m --profile p.csv --reliability 99.99 --kfactor 6` |
 | Passive RF detection range | `detect-rf --eirp 20 --f 2.44GHz --bw 10MHz --nf 6 --g 10 --hsensor 10m --htarget 100m` |
 
 `budget` takes `--sens` directly, or computes it from `--bw --nf --snr`. Required margin is the larger of
 the fading margin (`--fade`, or `--reliability` with Rayleigh, or Rician with `--kfactor`) and the rain fade
-(`--rain-*`, P.530). `--obstacle D1 HEIGHT` adds knife-edge loss. Two-ray uses curved earth unless `--earth flat`. Two-ray range is scanned: `max_range_km` is continuous coverage up to the first null, and `last_lobe_km` is the farthest lobe that closes again (intermittent, so never quote it as coverage).
+(`--rain-*`, P.530). `--obstacle D1 HEIGHT` adds knife-edge loss for one sharp obstacle. `--profile p.csv`
+or `--fetch LAT1 LON1 LAT2 LON2` adds delta-Bullington terrain diffraction instead (free-space model only;
+`--d` defaults to the profile length) and reports `link_margin_db_at_k_min`, the margin left at k = 2/3.
+`diffraction_note` means the loss is over 100 dB: say the path is blocked rather than quoting the figure. Two-ray uses curved earth unless `--earth flat`. Two-ray range is scanned: `max_range_km` is continuous coverage up to the first null, and `last_lobe_km` is the farthest lobe that closes again (intermittent, so never quote it as coverage).
 `detect-radar` gets the required SNR from Albersheim (`--target steady`) or Shnidman (`--target swerling0..4`,
 `--noncoh N`), exact for Swerling 1 at one pulse. `--pulses` adds coherent gain. `--multipath` adds two-way
 ground lobing: quote `multipath_range_km` (continuous), not the lobe peaks.
@@ -140,7 +144,7 @@ the RL threshold, IL / -3 dB passband / group delay for .s2p, and values at chos
 4. MPE output is a screening estimate, not a compliance study.
 5. Optional extras (scipy, itur, matplotlib, pyvisa) are listed in `requirements-optional.txt`. If one is
    missing, say so and give the install command.
-6. `docs/examples.md` has 31 worked problems with real output; use them as answer templates.
+6. `docs/examples.md` has 32 worked problems with real output; use them as answer templates.
 7. Detection ranges are clutter-free upper bounds. Lead with one band across the RCS or EIRP values
    given (or assumed and stated), from the model the question asks for (free space unless multipath or
    fluctuation is requested). Put any extra model (multipath, rough ground, fluctuating target) in its
@@ -157,4 +161,9 @@ the RL threshold, IL / -3 dB passband / group delay for .s2p, and values at chos
    use `--model fspl`. Keep clearance and rain checks in that run.
 10. Don't round inputs before a calculation. Convert units with `convert` (e.g. `convert 5 w` gives 36.99 dBm)
    and pass the exact value.
-11. Use scikit-rf/scipy only for work the scripts don't cover, and check the current API through context7 first.
+11. For a real path (coordinates or an exported terrain profile), run `profile` or `budget --profile`/
+    `--fetch` instead of guessing one `--obstacle`. Headline the delta-Bullington loss and give Deygout
+    only as a labelled comparison. Always quote clearance and margin at k = 2/3 as well as 4/3. If the
+    output has `spacing_note`, refetch with `--spacing 90m`. `--fetch` sends the site coordinates to
+    opentopodata.org: for sites the user may not want to share, ask for a CSV export instead.
+12. Use scikit-rf/scipy only for work the scripts don't cover, and check the current API through context7 first.

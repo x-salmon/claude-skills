@@ -11,7 +11,14 @@ from typing import Any
 
 from rfargs import dist, freq
 from rfcore import C0, T0, dbm_to_w, noise_floor
-from rfpath import knife_edge_loss, rain_link
+from rfpath import (
+    K_MIN_DEFAULT,
+    analyze_profile,
+    knife_edge_loss,
+    load_profile_arg,
+    profile_args,
+    rain_link,
+)
 from rfprop import EARTH_R_KM, fspl, radio_horizon
 
 # Typical ground constants (relative permittivity, conductivity S/m) after ITU-R P.527 curves
@@ -22,10 +29,15 @@ EARTHS = ("curved", "flat")
 SCAN_POINTS = 4000
 SCAN_MIN_M = 1.0
 SCAN_MAX_M = 2e6
-K_MIN_DEFAULT = 2 / 3  # sub-refractive planning check (ITU-R P.530)
 RICIAN_K_MAX_DB = 30.0
 RICIAN_MARGIN_MAX_DB = 120.0
 RAIN_P_MIN, RAIN_P_MAX = 0.001, 1.0  # P.530 scaling range, percent of time
+PROFILE_LENGTH_TOL = 0.01  # --d may differ from the profile length by 1 %
+TERRAIN_KEYS = ("diffraction_method", "diffraction_loss_db", "deygout_loss_db",
+                "worst_clearance_pct_F1", "worst_point_km", "line_of_sight", "meets_60pct_F1",
+                "worst_clearance_pct_F1_at_k_min", "line_of_sight_at_k_min",
+                "diffraction_loss_db_at_k_min", "deygout_loss_db_at_k_min", "samples",
+                "spacing_note", "diffraction_note")
 # Above about this gain the beam (HPBW roughly < 20 deg) discriminates against the ground ray,
 # which two-ray assumes arrives with full antenna gain.
 NARROW_BEAM_GAIN_DBI = 20.0
@@ -328,7 +340,7 @@ def clearance(f_hz: float, d_m: float, d1_m: float, h_tx_m: float, h_rx_m: float
            "required_m": need, "meets_requirement": clear >= need,
            "raise_both_ends_by_m": max(0.0, need - clear),
            "fresnel_v": -math.sqrt(2) * clear / f1, "knife_edge_loss_db": loss, "k_factor": k}
-    if k_min is not None and k_min != k:
+    if k_min is not None:
         _, c_min, l_min = at(k_min)
         out.update({"k_min": k_min, "clearance_pct_f1_at_k_min": 100 * c_min / f1,
                     "knife_edge_loss_db_at_k_min": l_min, "clear_at_k_min": c_min >= 0})
@@ -377,11 +389,25 @@ def budget(f_hz: float, d_m: float, p_tx_dbm: float, g_tx: float = 0.0, g_rx: fl
            reliability: float | None = None, fade_db: float | None = None,
            k: float = 4 / 3, earth: str = "curved", k_rician_db: float | None = None,
            obstacle: tuple[float, float] | None = None, k_min: float = K_MIN_DEFAULT,
-           rain: Result | None = None, rough_m: float = 0.0) -> Result:
+           rain: Result | None = None, rough_m: float = 0.0,
+           terrain: Result | None = None) -> Result:
     """Full budget. obstacle = (distance from TX, top height) on the antennas' ground datum.
+
+    terrain = an rfpath.analyze_profile result for this path (free-space model only).
 
     rain = {"p": percent, "r001": mm/h, "k": .., "alpha": .., "lat": .., "lon": ..} (P.530).
     """
+    if terrain is not None:
+        if obstacle is not None:
+            raise ValueError("use a terrain profile or --obstacle, not both")
+        if pl_db is not None:
+            raise ValueError("--pl replaces the path-loss model; drop it to use the profile")
+        if model != "fspl":
+            raise ValueError("a terrain profile adds diffraction to free-space loss; "
+                             "use --model fspl (two-ray would count the ground twice)")
+        if abs(terrain["path_km"] * 1e3 - d_m) > PROFILE_LENGTH_TOL * d_m:
+            raise ValueError(f"--d is {d_m / 1e3:.3f} km but the profile is "
+                             f"{terrain['path_km']:.3f} km long")
     e = eirp(p_tx_dbm, g_tx, l_tx)["eirp_dBm"]
     pl = pl_db if pl_db is not None else path_loss(model, d_m, f_hz, ht_m, hr_m, ground, pol,
                                                    earth, k, rough_m)
@@ -403,6 +429,9 @@ def budget(f_hz: float, d_m: float, p_tx_dbm: float, g_tx: float = 0.0, g_rx: fl
         if "k_min" in c:
             out.update({"obstacle_clearance_pct_f1_at_k_min": c["clearance_pct_f1_at_k_min"],
                         "diffraction_loss_db_at_k_min": c["knife_edge_loss_db_at_k_min"]})
+    if terrain is not None:
+        diff = terrain["diffraction_loss_db"]
+        out.update({key: terrain[key] for key in TERRAIN_KEYS if key in terrain})
     prx = e - pl - diff - l_misc + g_rx - l_rx
     out.update({"misc_loss_db": l_misc, "received_dBm": prx})
     if bw_hz and nf_db is not None:
@@ -416,6 +445,8 @@ def budget(f_hz: float, d_m: float, p_tx_dbm: float, g_tx: float = 0.0, g_rx: fl
     out["sensitivity_dBm"] = sens_dbm
     margin = prx - sens_dbm
     out["link_margin_db"] = margin
+    if "diffraction_loss_db_at_k_min" in out:
+        out["link_margin_db_at_k_min"] = margin - (out["diffraction_loss_db_at_k_min"] - diff)
     need = 0.0
     if fade_db is not None or reliability is not None:
         fm = fade_margin(reliability, fade_db, k_rician_db)
@@ -435,7 +466,10 @@ def budget(f_hz: float, d_m: float, p_tx_dbm: float, g_tx: float = 0.0, g_rx: fl
         need = max(need, a_p)
     out["excess_margin_db"] = margin - need
     out["closes"] = out["excess_margin_db"] >= 0
-    if pl_db is None and obstacle is None:
+    if terrain is not None:
+        out["range_note"] = ("terrain diffraction depends on the profile, so max range is "
+                             "not scanned; rerun with the profile to the new end point")
+    elif pl_db is None and obstacle is None:
         allowed = e - l_misc + g_rx - l_rx - sens_dbm - fade_need
         if rain is None:
             rng = max_range(allowed, f_hz, model, ht_m, hr_m, ground, pol, earth, k, rough_m)
@@ -452,7 +486,7 @@ def budget(f_hz: float, d_m: float, p_tx_dbm: float, g_tx: float = 0.0, g_rx: fl
                 out["lobing_note"] = LOBING_NOTE
         if "warning" in rng:
             out["scan_warning"] = rng["warning"]
-    if ht_m is not None and hr_m is not None:
+    if ht_m is not None and hr_m is not None and terrain is None:
         hz = radio_horizon(ht_m, hr_m, k)["max_los_km"]
         out["radio_horizon_km"] = hz
         if d_m / 1e3 > hz:
@@ -487,10 +521,22 @@ def _rain_spec(x: argparse.Namespace) -> Result | None:
 
 
 def _budget_cmd(x: argparse.Namespace) -> Result:
+    prof = load_profile_arg(x)
+    terrain = None
+    if prof is not None:
+        if x.ht is None or x.hr is None:
+            raise ValueError("a terrain profile needs --ht and --hr (above ground)")
+        terrain = analyze_profile(prof, x.f, x.ht, x.hr, x.k, x.clutter, x.kmin, x.pol,
+                                  x.sea)
+        if x.d is None:
+            x.d = terrain["path_km"] * 1e3
+    if x.d is None:
+        raise ValueError("give --d, or a terrain profile (--profile or --fetch)")
     return budget(x.f, x.d, x.ptx, x.gtx, x.grx, x.ltx, x.lrx, x.lmisc, x.model, x.ht, x.hr,
                   x.ground, x.pol, x.pl, x.sens, x.bw, x.nf, x.snr,
                   pct_to_fraction(x.reliability), x.fade, x.k, x.earth, x.kfactor,
-                  tuple(x.obstacle) if x.obstacle else None, x.kmin, _rain_spec(x), x.rough)
+                  tuple(x.obstacle) if x.obstacle else None, x.kmin, _rain_spec(x), x.rough,
+                  terrain)
 
 
 def register(sp: Any) -> None:
@@ -538,7 +584,7 @@ def register(sp: Any) -> None:
 
     a = sp.add_parser("budget", help="link budget: fades, obstacle, rain, max range, horizon")
     a.add_argument("--f", type=freq, required=True)
-    a.add_argument("--d", type=dist, required=True)
+    a.add_argument("--d", type=dist, help="path length (taken from the profile if omitted)")
     a.add_argument("--ptx", type=float, required=True, help="dBm")
     for name in ("gtx", "grx", "ltx", "lrx", "lmisc"):
         a.add_argument(f"--{name}", type=float, default=0.0)
@@ -564,4 +610,5 @@ def register(sp: Any) -> None:
     a.add_argument("--rain-alpha", type=float)
     a.add_argument("--rain-lat", type=float)
     a.add_argument("--rain-lon", type=float)
+    profile_args(a, heights=False, csv_flag="--profile")
     a.set_defaults(func=_budget_cmd)

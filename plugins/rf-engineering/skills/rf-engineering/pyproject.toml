@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rf-engineering-skill"
-version = "2.3.0"
+version = "2.4.0"
 description = "RF engineering calculators: link budgets, detection range, terrain, ITU-R, comms, satellite, radar, filters, matching, antennas"
 readme = "README.md"
 license = { text = "MIT" }
@@ -22,8 +22,8 @@ rfinstrument = "instrument:main"
 
 [tool.setuptools]
 package-dir = { "" = "scripts" }
-py-modules = ["rfargs", "rfcalc", "rfcomms", "rfcore", "rfdesign", "rfdetect", "rflink", "rfpath", "rfplot",
-              "rfprop", "touchstone", "instrument"]
+py-modules = ["rfargs", "rfcalc", "rfcomms", "rfcore", "rfdesign", "rfdetect", "rflink", "rfpath",
+              "rfplot", "rfprop", "rfterrain", "touchstone", "instrument"]
 
 [tool.ruff]
 line-length = 100

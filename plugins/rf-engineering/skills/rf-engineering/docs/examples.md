@@ -37,6 +37,38 @@ loss_db: 11.1773
 fresnel_radius_m: 11.543
 ```
 
+## Does a 32 km, 6 GHz hop clear a ridge, including at k = 2/3? (profile in evals/files)
+
+```console
+$ rfcalc.py budget --f 6GHz --ptx 30 --gtx 30 --grx 30 --sens -78 --ht 35m --hr 35m --profile evals/files/ridge_path.csv --reliability 99.99 --kfactor 6
+eirp_dBm: 60
+path_loss_model: fspl
+path_loss_db: 138.1138
+diffraction_method: delta-Bullington (ITU-R P.526-16 sec. 4.5, P.1812-7 sec. 4.3)
+diffraction_loss_db: 0
+deygout_loss_db: 0
+worst_clearance_pct_F1: 56.5453
+worst_point_km: 21.6
+line_of_sight: True
+meets_60pct_F1: False
+worst_clearance_pct_F1_at_k_min: -14.0552
+line_of_sight_at_k_min: False
+diffraction_loss_db_at_k_min: 15.4757
+deygout_loss_db_at_k_min: 19.3323
+samples: 321
+misc_loss_db: 0
+received_dBm: -48.1138
+sensitivity_dBm: -78
+link_margin_db: 29.8862
+link_margin_db_at_k_min: 14.4105
+required_fade_margin_db: 29.7179
+fade_model: Rician, K = 6 dB
+fading_outage_pct: 0.0096
+excess_margin_db: 0.1682
+closes: True
+range_note: terrain diffraction depends on the profile, so max range is not scanned; rerun with the profile to the new end point
+```
+
 ## Rain fade for a 15 km, 23 GHz link at 99.99 % availability (temperate climate)
 
 ```console
@@ -434,6 +466,7 @@ misc_loss_db: 0
 received_dBm: -45.1369
 sensitivity_dBm: -75
 link_margin_db: 29.8631
+link_margin_db_at_k_min: 29.8631
 required_fade_margin_db: 13.5907
 fade_model: Rician, K = 10 dB
 fading_outage_pct: 54.21u

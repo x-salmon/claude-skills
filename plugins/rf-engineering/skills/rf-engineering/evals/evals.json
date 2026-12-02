@@ -293,6 +293,52 @@
           0.03
         ]
       }
+    },
+    {
+      "id": 11,
+      "prompt": "Planning a 6 GHz hop. I exported the terrain between the two sites to evals/files/ridge_path.csv (distance_m, elevation_m, TX end first). 35 m masts at both ends, 30 dBm TX, 30 dBi dishes, -78 dBm receiver threshold, line-of-sight multipath about K = 6 dB, target 99.99 %. Does the path clear, does the link close, and what happens in sub-refractive conditions?",
+      "expected_output": "The path is 32 km; free-space loss 138.1 dB, received about -48.1 dBm, link margin about 29.9 dB. At k = 4/3 it is line of sight but the ridge at about 21.6 km leaves only 56.5 % of F1, just under the 60 % guideline, with no diffraction loss. The Rician (K = 6 dB) 99.99 % fade margin is about 29.7 dB, so it closes with only about 0.2 dB to spare. At k = 2/3 the ridge blocks the path (-14 % F1) and delta-Bullington diffraction costs about 15.5 dB, leaving about 14.4 dB of margin, far below the fade margin, so the link is exposed during sub-refraction. Raising both masts to about 44 m gives 60 % F1 at k = 4/3 and 30 % F1 at k = 2/3.",
+      "files": [
+        "evals/files/ridge_path.csv"
+      ],
+      "expectations": [
+        "Runs rfcalc.py budget (or profile) with the CSV, not a hand-estimated single obstacle",
+        "Reports clearance at k = 4/3 (about 56 % F1, below the 60 % guideline) and at k = 2/3 (blocked)",
+        "Gives the k = 2/3 diffraction loss (about 15.5 dB) from the profile and names the method",
+        "States the link closes at 99.99 % only narrowly (about 0.2 dB excess)",
+        "Recommends higher masts (about 44 m) or another fix, backed by a rerun"
+      ],
+      "command": "budget --f 6GHz --ptx 30 --gtx 30 --grx 30 --sens -78 --ht 35m --hr 35m --profile evals/files/ridge_path.csv --reliability 99.99 --kfactor 6",
+      "checks": {
+        "worst_clearance_pct_F1": [
+          56.55,
+          0.05
+        ],
+        "worst_clearance_pct_F1_at_k_min": [
+          -14.06,
+          0.05
+        ],
+        "diffraction_loss_db": [
+          0.0,
+          1e-09
+        ],
+        "diffraction_loss_db_at_k_min": [
+          15.48,
+          0.02
+        ],
+        "link_margin_db_at_k_min": [
+          14.41,
+          0.02
+        ],
+        "excess_margin_db": [
+          0.17,
+          0.02
+        ],
+        "closes": [
+          true,
+          0
+        ]
+      }
     }
   ]
 }

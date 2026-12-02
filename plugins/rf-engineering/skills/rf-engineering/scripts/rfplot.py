@@ -113,7 +113,7 @@ def profile_plot(csv_path: str, f_hz: float, htx: float, hrx: float, k: float, o
     ax.set_ylabel("m")
     ax.legend()
     ax.set_title(f"clearance {res['worst_clearance_pct_F1']:.0f} % F1, "
-                 f"diffraction {res['diffraction_loss_db']:.1f} dB")
+                 f"delta-Bullington {res['diffraction_loss_db']:.1f} dB")
     fig.savefig(out, dpi=150, bbox_inches="tight")
     return out
 

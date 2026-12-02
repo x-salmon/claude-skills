@@ -17,8 +17,13 @@ EVALS_PATH = os.path.join(ROOT, "evals", "evals.json")
 
 def run_json(cmd):
     buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        code = rfcalc.main(["--json", *shlex.split(cmd)])
+    cwd = os.getcwd()
+    os.chdir(ROOT)  # eval commands use repo-relative paths such as evals/files/
+    try:
+        with contextlib.redirect_stdout(buf):
+            code = rfcalc.main(["--json", *shlex.split(cmd)])
+    finally:
+        os.chdir(cwd)
     if code != 0:
         raise AssertionError(f"command failed ({code}): {cmd}")
     return json.loads(buf.getvalue())
@@ -28,6 +33,23 @@ def lookup(obj, path):
     for part in path.split("."):
         obj = obj[int(part)] if isinstance(obj, list) else obj[part]
     return obj
+
+
+class SkillFrontmatter(unittest.TestCase):
+    """A broken description silently stops the skill triggering, so guard the YAML header."""
+
+    def test_description_is_valid_plain_yaml_under_1024_chars(self):
+        with open(os.path.join(ROOT, "SKILL.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertTrue(text.startswith("---\n"))
+        header = dict(line.split(": ", 1) for line in text.split("---")[1].strip().splitlines())
+        self.assertEqual(header["name"], "rf-engineering")
+        desc = header["description"]
+        # In an unquoted YAML scalar, ": " or " #" would end or break the value
+        self.assertNotIn(": ", desc)
+        self.assertNotIn(" #", desc)
+        self.assertFalse(desc.startswith(("'", '"', "[", "{", "&", "*", "!", "|", ">")))
+        self.assertLessEqual(len(desc), 1024)
 
 
 class Evals(unittest.TestCase):
