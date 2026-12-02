@@ -24,6 +24,12 @@ jobs:
           - openscad-part-designer
           - mod-release-packager
           - pixel-art-assets
+          - skill-linter
+          - git-bisect-driver
+          - windows-shell-traps
+          - flaky-test-hunter
+          - dependency-upgrader
+          - data-file-profiler
     defaults:
       run:
         working-directory: plugins/${{ matrix.plugin }}/skills/${{ matrix.plugin }}

@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "parameters": "--outdated",
+  "sources": ["https://api.nuget.org/v3/index.json"],
+  "projects": [
+    {
+      "path": "/work/shop/src/Shop.Api/Shop.Api.csproj",
+      "frameworks": [
+        {
+          "framework": "net8.0",
+          "topLevelPackages": [
+            {"id": "Newtonsoft.Json", "requestedVersion": "12.0.1", "resolvedVersion": "12.0.1", "latestVersion": "13.0.3"},
+            {"id": "Microsoft.EntityFrameworkCore", "requestedVersion": "[8.0.0, )", "resolvedVersion": "8.0.0", "latestVersion": "8.0.8"},
+            {"id": "Microsoft.EntityFrameworkCore.Design", "requestedVersion": "8.0.0", "resolvedVersion": "8.0.0", "latestVersion": "8.0.8"}
+          ]
+        },
+        {
+          "framework": "net6.0",
+          "topLevelPackages": [
+            {"id": "Newtonsoft.Json", "requestedVersion": "12.0.1", "resolvedVersion": "12.0.1", "latestVersion": "13.0.3"}
+          ]
+        }
+      ]
+    }
+  ]
+}

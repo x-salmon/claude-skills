@@ -1,0 +1,9 @@
+{
+  "name": "flaky-test-hunter",
+  "version": "1.0.0",
+  "author": {
+    "name": "x-salmon"
+  },
+  "license": "MIT",
+  "description": "Find flaky tests: run a suite N times (same order or shuffled with recorded seeds), classify every test as always-pass, always-fail, flaky (with pass rate) or order-dependent, rerun failures in isolation, bisect the test that pollutes a victim, and report likely causes. pytest first-class; any runner that writes JUnit XML (jest, go, dotnet, cargo nextest) via a generic adapter."
+}

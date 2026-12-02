@@ -1,0 +1,8 @@
+The following sources were used:
+   https://api.nuget.org/v3/index.json
+
+Project `Shop.Api` has the following updates to its packages
+   [net8.0]:
+   Top-level Package                 Requested   Resolved   Latest
+   > Newtonsoft.Json                 12.0.1      12.0.1     13.0.3
+   > Serilog                  (A)    2.0.0       2.0.0      4.0.1

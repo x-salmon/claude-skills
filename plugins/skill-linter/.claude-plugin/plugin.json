@@ -1,0 +1,9 @@
+{
+  "name": "skill-linter",
+  "version": "1.0.0",
+  "author": {
+    "name": "x-salmon"
+  },
+  "license": "MIT",
+  "description": "Lint Claude Code skills, plugins and plugin marketplaces before you publish: frontmatter, name and description quality, SKILL.md size, broken links, orphan files, manifest and marketplace consistency, and skill-listing budget cost."
+}

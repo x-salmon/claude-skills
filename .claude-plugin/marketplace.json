@@ -54,6 +54,42 @@
       "source": "./plugins/pixel-art-assets",
       "description": "Draw pixel-art sprites from text grids, check palette/scale/anti-aliasing, fix them, pack sprite sheets and preview them for games and mods.",
       "category": "design"
+    },
+    {
+      "name": "skill-linter",
+      "source": "./plugins/skill-linter",
+      "description": "Lint Claude Code skills, plugins and marketplaces before publishing: frontmatter, trigger descriptions, broken links, orphan files, manifests and listing-budget cost.",
+      "category": "development"
+    },
+    {
+      "name": "git-bisect-driver",
+      "source": "./plugins/git-bisect-driver",
+      "description": "Find the commit that broke something with a safe, validated, automated git bisect that always restores your branch.",
+      "category": "development"
+    },
+    {
+      "name": "windows-shell-traps",
+      "source": "./plugins/windows-shell-traps",
+      "description": "Catch the commands that fail on Windows (Git Bash path mangling, PowerShell 5.1 syntax and encodings, cmd quoting, git and Python quirks) and get the fixed command.",
+      "category": "development"
+    },
+    {
+      "name": "flaky-test-hunter",
+      "source": "./plugins/flaky-test-hunter",
+      "description": "Run a test suite many times, classify tests as broken, flaky or order-dependent, and bisect to the test that pollutes another.",
+      "category": "development"
+    },
+    {
+      "name": "dependency-upgrader",
+      "source": "./plugins/dependency-upgrader",
+      "description": "Upgrade npm, pip, cargo, go and NuGet dependencies one at a time, safest first, testing and committing each and rolling back failures.",
+      "category": "development"
+    },
+    {
+      "name": "data-file-profiler",
+      "source": "./plugins/data-file-profiler",
+      "description": "Profile CSV, JSON, JSONL, SQLite, Parquet and XLSX files without reading them whole: types, nulls, outliers, keys, PII hints, schemas and diffs.",
+      "category": "data"
     }
   ]
 }

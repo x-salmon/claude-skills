@@ -1,0 +1,3 @@
+{"vulnerabilities": {"found": true, "count": 1, "list": [
+  {"advisory": {"id": "RUSTSEC-0000-0001", "package": "rand"}, "package": {"name": "rand", "version": "0.8.5"},
+   "versions": {"patched": [">=0.8.6"], "unaffected": []}}]}}

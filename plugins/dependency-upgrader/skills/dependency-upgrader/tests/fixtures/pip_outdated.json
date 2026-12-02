@@ -1,0 +1,7 @@
+[
+  {"name": "requests", "version": "2.28.0", "latest_version": "2.32.3", "latest_filetype": "wheel"},
+  {"name": "Flask_Cors", "version": "3.0.10", "latest_version": "5.0.0", "latest_filetype": "wheel"},
+  {"name": "types-requests", "version": "2.28.0", "latest_version": "2.32.0.20240602", "latest_filetype": "wheel"},
+  {"name": "pytest", "version": "7.4.0", "latest_version": "8.3.2", "latest_filetype": "wheel"},
+  {"name": "setuptools", "version": "65.0.0", "latest_version": "75.0.0", "latest_filetype": "wheel"}
+]

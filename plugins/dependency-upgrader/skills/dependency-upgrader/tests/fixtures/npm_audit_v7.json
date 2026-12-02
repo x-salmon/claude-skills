@@ -1,0 +1,11 @@
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {
+    "acme-ui": {"name": "acme-ui", "severity": "high", "isDirect": true, "via": [{"source": 1, "name": "acme-ui", "severity": "high"}],
+                 "effects": [], "range": "<1.2.5", "nodes": ["node_modules/acme-ui"],
+                 "fixAvailable": {"name": "acme-ui", "version": "1.2.5", "isSemVerMajor": false}},
+    "mini-log": {"name": "mini-log", "severity": "low", "isDirect": true, "via": ["dep"], "effects": [],
+                  "range": "<2.0.3", "nodes": [], "fixAvailable": true}
+  },
+  "metadata": {"vulnerabilities": {"info": 0, "low": 1, "moderate": 0, "high": 1, "critical": 0, "total": 2}}
+}

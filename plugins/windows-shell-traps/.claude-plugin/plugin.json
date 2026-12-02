@@ -1,0 +1,9 @@
+{
+  "name": "windows-shell-traps",
+  "version": "1.0.0",
+  "author": {
+    "name": "x-salmon"
+  },
+  "license": "MIT",
+  "description": "Stop shell commands failing on Windows. A text-only checker flags Git Bash path conversion, PowerShell 5.1 syntax and encoding traps, cmd quoting, Git, Python, file-locking and path-name pitfalls, with a corrected command for each, plus tested symptom-to-fix references."
+}

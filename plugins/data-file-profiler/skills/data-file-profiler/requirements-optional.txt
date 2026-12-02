@@ -1,0 +1,3 @@
+# Optional: only needed for .parquet and .xlsx files. Everything else is standard library.
+pyarrow>=14
+openpyxl>=3.1

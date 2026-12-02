@@ -1,0 +1,16 @@
+{
+  "crate_name": "shop-core",
+  "dependencies": [
+    {"name": "serde", "project": "1.0.150", "compat": "1.0.200", "latest": "1.0.210", "kind": "Normal", "platform": null},
+    {"name": "serde_derive", "project": "1.0.150", "compat": "1.0.200", "latest": "1.0.210", "kind": "Normal", "platform": null},
+    {"name": "rand", "project": "0.8.5", "compat": "---", "latest": "0.9.0", "kind": "Normal", "platform": null},
+    {"name": "proptest", "project": "1.0.0", "compat": "1.0.0", "latest": "1.5.0", "kind": "Development", "platform": null},
+    {"name": "gone", "project": "1.0.0", "compat": "---", "latest": "Removed", "kind": "Normal", "platform": null}
+  ]
+}
+{
+  "crate_name": "shop-cli",
+  "dependencies": [
+    {"name": "serde", "project": "1.0.150", "compat": "1.0.200", "latest": "1.0.210", "kind": "Normal", "platform": null}
+  ]
+}

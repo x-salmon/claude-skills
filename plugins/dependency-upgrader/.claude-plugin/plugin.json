@@ -1,0 +1,9 @@
+{
+  "name": "dependency-upgrader",
+  "version": "1.0.0",
+  "author": {
+    "name": "x-salmon"
+  },
+  "license": "MIT",
+  "description": "Upgrade a project's dependencies one at a time, safely: detect npm/pnpm/yarn, pip/uv/poetry, cargo, Go and NuGet projects, plan outdated packages safest-first (patch, minor, major, with lockstep groups and security-first ordering), read release notes for breaking changes, then upgrade, test, build and commit each step on a new branch, rolling back and recording any step that fails."
+}

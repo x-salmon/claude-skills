@@ -1,0 +1,9 @@
+{
+  "name": "data-file-profiler",
+  "version": "1.0.0",
+  "author": {
+    "name": "x-salmon"
+  },
+  "license": "MIT",
+  "description": "Profile CSV, TSV, JSON, JSONL, SQLite, Parquet and XLSX files without reading them into the conversation: encoding and delimiter sniffing, column types, nulls, distinct counts, outliers, duplicates, likely keys, nested JSON paths and PII hints. Also emits schemas (JSON Schema, SQL, dataclass, pydantic), diffs two files and prints safe row previews."
+}

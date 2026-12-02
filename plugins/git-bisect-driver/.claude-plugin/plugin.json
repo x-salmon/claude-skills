@@ -1,0 +1,9 @@
+{
+  "name": "git-bisect-driver",
+  "version": "1.0.0",
+  "author": {
+    "name": "x-salmon"
+  },
+  "license": "MIT",
+  "description": "Find the first bad commit automatically: give it a known-good commit, a known-bad commit and a test, and it validates both ends, drives git bisect run (skip, timeout, output-match and flaky handling), always restores your branch, and reports the culprit with files and diffstat."
+}

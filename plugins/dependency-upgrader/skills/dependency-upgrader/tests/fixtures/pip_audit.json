@@ -1,0 +1,7 @@
+{
+  "dependencies": [
+    {"name": "requests", "version": "2.28.0", "vulns": [{"id": "PYSEC-0000-1", "fix_versions": ["2.31.0"], "aliases": ["CVE-0000-0001"], "description": "invented"}]},
+    {"name": "flask-cors", "version": "3.0.10", "vulns": []}
+  ],
+  "fixes": []
+}

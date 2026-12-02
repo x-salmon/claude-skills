@@ -1,0 +1,35 @@
+{
+	"Path": "example.invalid/shop",
+	"Main": true,
+	"Dir": "/src/shop",
+	"GoMod": "/src/shop/go.mod",
+	"GoVersion": "1.22"
+}
+{
+	"Path": "github.com/acme/router",
+	"Version": "v1.8.0",
+	"Time": "2023-01-02T00:00:00Z",
+	"Update": {"Path": "github.com/acme/router", "Version": "v1.9.2", "Time": "2024-05-01T00:00:00Z"}
+}
+{
+	"Path": "github.com/acme/indirect-lib",
+	"Version": "v0.2.0",
+	"Update": {"Path": "github.com/acme/indirect-lib", "Version": "v0.3.0"},
+	"Indirect": true
+}
+{
+	"Path": "github.com/acme/forked",
+	"Version": "v1.0.0",
+	"Update": {"Path": "github.com/acme/forked", "Version": "v1.1.0"},
+	"Replace": {"Path": "../forked"}
+}
+{
+	"Path": "golang.org/x/text",
+	"Version": "v0.3.7",
+	"Update": {"Path": "golang.org/x/text", "Version": "v0.16.0"},
+	"Deprecated": "use something else"
+}
+{
+	"Path": "github.com/acme/current",
+	"Version": "v2.0.0"
+}
