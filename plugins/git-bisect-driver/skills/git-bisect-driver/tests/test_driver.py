@@ -352,5 +352,10 @@ def test_not_a_repo(tmp_path, check_script):
 
 def test_cmd_pointing_at_repo_file_warns(history):
     repo, shas = history
-    done = run_driver(repo, "--cmd", "state.txt", "--good", shas[0], "--json")
-    assert any("state.txt" in w for w in json.loads(done.stdout)["warnings"])
+    # Check the warning directly: actually running "state.txt" as a command
+    # makes Windows open it in Notepad and the run hangs.
+    import bisect_driver as bd
+    args = bd.build_parser().parse_args(["--cmd", "state.txt", "--good", shas[0]])
+    warnings: list[str] = []
+    bd._test_command(args, repo, warnings, str(repo))
+    assert any("state.txt" in w for w in warnings)
