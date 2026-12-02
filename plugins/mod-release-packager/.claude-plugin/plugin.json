@@ -1,0 +1,9 @@
+{
+  "name": "mod-release-packager",
+  "version": "1.0.0",
+  "author": {
+    "name": "x-salmon"
+  },
+  "license": "MIT",
+  "description": "Turn a finished game mod into a release for any loader or platform: detect the mod type, validate the manifest, icon and version consistency, bump versions atomically, draft a changelog from git, and build a deterministic zip with release notes for Thunderstore, Nexus, SMAPI, Steam Workshop and Minecraft."
+}

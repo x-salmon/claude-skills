@@ -1,0 +1,9 @@
+{
+  "name": "pixel-art-assets",
+  "version": "1.0.0",
+  "author": {
+    "name": "x-salmon"
+  },
+  "license": "MIT",
+  "description": "Make and check pixel art sprites and icons for games and mods: draw from text grids, validate palette, scale and edges, fix common problems, pack sprite sheets and animations, and render previews Claude can look at."
+}

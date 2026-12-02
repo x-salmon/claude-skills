@@ -22,6 +22,8 @@ jobs:
           - project-handoff
           - rf-engineering
           - openscad-part-designer
+          - mod-release-packager
+          - pixel-art-assets
     defaults:
       run:
         working-directory: plugins/${{ matrix.plugin }}/skills/${{ matrix.plugin }}

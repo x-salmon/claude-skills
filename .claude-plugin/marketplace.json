@@ -42,6 +42,18 @@
       "source": "./plugins/privacy-check",
       "description": "Scan a skill, plugin or repo for emails, home paths, secrets, real-looking logs and private names before you publish it.",
       "category": "security"
+    },
+    {
+      "name": "mod-release-packager",
+      "source": "./plugins/mod-release-packager",
+      "description": "Check, version-bump, changelog and package a finished game mod for Thunderstore, Nexus, Steam Workshop, SMAPI, Minecraft, BepInEx/MelonLoader or a plain zip.",
+      "category": "gaming"
+    },
+    {
+      "name": "pixel-art-assets",
+      "source": "./plugins/pixel-art-assets",
+      "description": "Draw pixel-art sprites from text grids, check palette/scale/anti-aliasing, fix them, pack sprite sheets and preview them for games and mods.",
+      "category": "design"
     }
   ]
 }
