@@ -39,7 +39,7 @@ name: gem
 palette: pico-8
 scales: 1,8
 . = transparent
-o = #1a1c2c
+o = #1d2b53
 a = 10
 b = 9
 w = 12

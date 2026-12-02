@@ -36,8 +36,8 @@ name: gem              # output file name
 palette: pico-8    # optional; lets legend values be palette indexes
 scales: 1,4            # optional; --scales overrides
 . = transparent        # '.' is transparent by default
-o = #1a1c2c            # #rgb, #rrggbb or #rrggbbaa
-a = #41a6f6
+o = #1d2b53            # #rgb, #rrggbb or #rrggbbaa
+a = #29adff
 b = 9                  # palette index (needs palette:) or name:index, e.g. pico-8:8
 ..oooo..
 .oaaaao.
@@ -46,7 +46,7 @@ oabbbbao
 
 - One character per pixel, all rows the same width. No spaces inside rows. `=` and `#` are not usable as pixel characters.
 - `---` on its own line starts the next animation frame (same size). Output is `name_00.png`, `name_01.png`, ...
-- JSON works too: `{"name":"gem","palette":{"o":"#1a1c2c"},"grid":["oo","oo"],"scales":"1,4"}` (use `"frames": [[...],[...]]` for animation). Pass `-` as the spec to read stdin.
+- JSON works too: `{"name":"gem","palette":{"o":"#1d2b53"},"grid":["oo","oo"],"scales":"1,4"}` (use `"frames": [[...],[...]]` for animation). Pass `-` as the spec to read stdin.
 - Errors name the row or the `x,y` of the bad character, so fix exactly what they point to.
 
 ## Commands
