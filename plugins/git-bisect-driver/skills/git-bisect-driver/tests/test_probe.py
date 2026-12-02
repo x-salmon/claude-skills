@@ -85,3 +85,10 @@ def test_skip_mixed_policy_flags_flaky_test(tmp_path):
 
 def test_probe_main_returns_internal_error_for_bad_config(tmp_path):
     assert bp.main([str(tmp_path / "missing.json")]) == bp.INTERNAL_ERROR_EXIT
+
+
+def test_found_wording_covers_old_and_new_git_output():
+    import bisect_driver as bd
+    assert bd.FOUND_WORDING_RE.search("abc is the first bad commit")
+    assert bd.FOUND_WORDING_RE.search("bisect found first 'bad' commit")
+    assert not bd.FOUND_WORDING_RE.search("Bisecting: 3 revisions left to test")

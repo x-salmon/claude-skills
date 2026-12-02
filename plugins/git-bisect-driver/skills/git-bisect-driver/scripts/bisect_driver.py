@@ -26,7 +26,8 @@ import bd_report as br  # noqa: E402
 
 PROBE_PY = Path(bp.__file__).resolve()
 FIRST_BAD_RE = re.compile(r"^([0-9a-f]{40}) is the first bad commit", re.MULTILINE)
-CANDIDATES_RE = re.compile(r"could be any of:\n(.*?)\nWe cannot bisect more", re.DOTALL)
+FOUND_WORDING_RE = re.compile(r"first '?bad'? commit", re.IGNORECASE)
+CANDIDATES_RE =re.compile(r"could be any of:\n(.*?)\nWe cannot bisect more", re.DOTALL)
 INTERPRETERS = {".py": [sys.executable], ".sh": ["bash"], ".ps1": ["powershell", "-NoProfile", "-File"]}
 
 
@@ -102,7 +103,17 @@ def bisect_run(repo: str, cfg_path: Path, args, good: str, bad: str) -> str:
     run = ["bisect", "run", sys.executable.replace("\\", "/"), PROBE_PY.as_posix(),
            Path(cfg_path).as_posix()]
     done = bg.git(repo, *run, check=False)
-    return done.stdout + "\n" + done.stderr
+    output = done.stdout + "\n" + done.stderr
+    ambiguous = "could be any of" in output
+    if not ambiguous and not FIRST_BAD_RE.search(output) and FOUND_WORDING_RE.search(output):
+        # Newer git (seen on 2.5x CI runners) prints "bisect found first 'bad'
+        # commit" without the "<sha> is the first bad commit" line. The
+        # bisect is still active here, so refs/bisect/bad names the culprit.
+        ref = bg.git(repo, "rev-parse", "refs/bisect/bad", check=False)
+        sha = ref.stdout.strip()
+        if ref.returncode == 0 and re.fullmatch(r"[0-9a-f]{40}", sha):
+            output += f"\n{sha} is the first bad commit\n"
+    return output
 
 
 def _read_probes(path: Path) -> list[dict]:
