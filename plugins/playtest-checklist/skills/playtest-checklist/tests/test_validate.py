@@ -132,3 +132,78 @@ def test_retired_tests_skip_field_checks():
     text = "## 1. Loads\n\n### AB-01 · Old thing\n- [ ] **Result:** RETIRED\n"
     _, issues = pt_parse.validate(text)
     assert not any("Missing" in m for m in messages(issues))
+
+
+# ---- validate: game lines, joined log text, quick pass, placeholders ----
+
+def _doc(log_line, quick="XX-01"):
+    return f"""# Playtest: Demo v1
+
+**Status:** 0 passed · 0 failed · 0 blocked · 1 not run (of 1)
+
+**Quick pass (about 5 min):** {quick}. More prose that names XX-09 and XX-01 again.
+
+## Before you start
+
+- [ ] Back up.
+
+## 1. Load and save and remove
+
+### XX-01 · Mod loads, save persists, removal is clean
+- [ ] **Result:** not run
+- **Setup:** Fresh launch.
+- **Do:**
+  1. Start it.
+- **Expect:** Toast reads "Gold: {{amount}}" on screen.
+- **Confirm:** Screen.
+{log_line}
+
+## Run history
+
+| Run | Date | Version | Tested | Result |
+|---|---|---|---|---|
+"""
+
+
+def test_game_tagged_span_skips_source_check_but_untagged_fails():
+    src = "Log(\"hello world from source\");"
+    bad = pt_parse.validate(_doc("- **Log:** expect `Loader says Init done`"), src)[1]
+    assert any(i.level == "ERROR" and "(game)" in i.message for i in bad)
+    ok = pt_parse.validate(_doc("- **Log:** expect `Loader says Init done` (game)"), src)[1]
+    assert not [i for i in ok if i.level == "ERROR"]
+
+
+def test_game_tagged_span_is_checked_against_a_log_when_given():
+    issues = pt_parse.validate(_doc("- **Log:** expect `Loader says Init done` (loader)"), "x y z",
+                               "Loader says Init done\n")[1]
+    assert not issues_of(issues, "game/loader")
+    issues = pt_parse.validate(_doc("- **Log:** expect `Loader says Init done` (loader)"), "x y z",
+                               "something else\n")[1]
+    assert issues_of(issues, "game/loader")
+
+
+def issues_of(issues, needle):
+    return [i for i in issues if needle.lower() in i.message.lower()]
+
+
+def test_text_joined_in_source_only_warns():
+    src = 'Debug.LogError("[Demo] " + what + " failed: " + e);'
+    issues = pt_parse.validate(_doc("- **Log:** bad: `[Demo] tick failed:`"), src)[1]
+    assert not [i for i in issues if i.level == "ERROR"]
+    assert issues_of(issues, "assembled from pieces")
+
+
+def test_invented_text_is_still_an_error_with_joined_source():
+    src = 'Debug.LogError("[Demo] " + what + " failed: " + e);'
+    issues = pt_parse.validate(_doc("- **Log:** bad: `Totally different invented sentence here`"), src)[1]
+    assert [i for i in issues if i.level == "ERROR"]
+
+
+def test_quick_pass_takes_only_the_leading_list():
+    doc = pt_parse.parse(_doc("- **Log:** none on success"))
+    assert doc.quick_pass == ["XX-01"]
+
+
+def test_runtime_placeholder_inside_quotes_is_not_a_template_hole():
+    issues = pt_parse.validate(_doc("- **Log:** none on success"))[1]
+    assert not issues_of(issues, "placeholder")

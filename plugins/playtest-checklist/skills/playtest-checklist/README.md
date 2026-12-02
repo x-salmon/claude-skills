@@ -7,6 +7,9 @@ game builds and ordinary apps, on any engine.
 - **Write**: reads the project (README and design docs, source, config, debug
   commands, recent commits, mod manifest) and writes `PLAYTEST.md`: check IDs,
   checkboxes, exact debug labels, expected results and real log lines.
+- **Works on**: BepInEx, MelonLoader, SMAPI, Forge/Fabric, SKSE, mods that
+  implement a loader interface, Godot, Unreal, Unity, and .NET desktop apps
+  (WPF, WinForms).
 - **Record**: takes your report or a pasted log, marks pass, fail or blocked,
   and files failures as bugs with repro steps.
 
@@ -29,7 +32,7 @@ script; nothing else.
 
 ```
 python scripts/playtest.py scaffold <project folder> --format md
-python scripts/playtest.py validate PLAYTEST.md --source <project folder>
+python scripts/playtest.py validate PLAYTEST.md --source <project folder> [--log <real log>]
 python scripts/playtest.py status PLAYTEST.md
 ```
 

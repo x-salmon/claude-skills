@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Manifest>
+  <ID>glowmod</ID>
+  <Name>Glow Mod</Name>
+  <Author>Tester</Author>
+  <ModVersion>2.0.1</ModVersion>
+  <GameVersions><Version>1.0.0</Version></GameVersions>
+  <Assemblies><Assembly>GlowMod.dll</Assembly></Assemblies>
+  <Capabilities />
+</Manifest>

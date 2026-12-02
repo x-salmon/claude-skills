@@ -18,7 +18,9 @@ Check with: python <skill dir>/scripts/playtest.py validate PLAYTEST.md --source
 
 - [ ] Use a test account or a copy of the data, never real user data: `{data location}`.
 - [ ] Version under test: {version / commit}, installed from {source}.
-- [ ] Logs or console: `{where errors show up}`.
+- [ ] Logs or console: `{where errors show up}`. No log file? Say so; use the crash dialog text, Event Viewer > Windows Logs > Application, and the data file.
+- [ ] Settings and data: `{path from the scaffold's data_locations, e.g. %APPDATA%\<app>\settings.json}`. Back it up; deleting it simulates a first run.
+- [ ] Tray, menus and windows: list each one the scaffold found, with its exact title.
 - [ ] Start state: {empty data / seeded sample data}.
 
 ## 1. Install and first run

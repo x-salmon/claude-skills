@@ -1,0 +1,10 @@
+<Window x:Class="TrayClock.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Clock Options">
+    <StackPanel>
+        <CheckBox Content="Show seconds" />
+        <Button Content="{Binding Label}" />
+        <TextBlock Text="Alarm time" ToolTip="Local time" />
+    </StackPanel>
+</Window>

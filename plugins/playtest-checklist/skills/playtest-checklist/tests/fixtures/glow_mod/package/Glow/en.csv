@@ -1,0 +1,4 @@
+# options
+option_radius,"Glow radius (%)"
+option_hush,"Quiet glow"
+toast_lit,"The lamp hums softly."

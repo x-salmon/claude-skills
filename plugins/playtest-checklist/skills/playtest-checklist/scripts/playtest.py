@@ -2,7 +2,7 @@
 """playtest.py: scaffold, validate and summarise a PLAYTEST.md. Standard library only.
 
   playtest.py scaffold <project folder> [--format json|md] [--out FILE] [--max-commits N]
-  playtest.py validate <PLAYTEST.md> [--source DIR] [--strict] [--json]
+  playtest.py validate <PLAYTEST.md> [--source DIR] [--log FILE] [--strict] [--json]
   playtest.py status   <PLAYTEST.md> [--json]
 """
 import argparse
@@ -17,8 +17,9 @@ import pt_parse  # noqa: E402
 import pt_scaffold  # noqa: E402
 
 SOURCE_SUFFIXES = {".cs", ".gd", ".cpp", ".h", ".java", ".kt", ".py", ".js", ".ts", ".lua",
-                   ".rs", ".go", ".psc", ".sp", ".c", ".json", ".csv", ".lang", ".properties", ".toml"}
-SKIP = {".git", "node_modules", "bin", "obj", "__pycache__", ".godot", "build", "dist"}
+                   ".rs", ".go", ".psc", ".sp", ".c", ".json", ".csv", ".lang", ".properties", ".toml",
+                   ".xaml", ".resx", ".xml", ".csproj", ".cfg", ".ini"}
+SKIP = {".git", "node_modules", "bin", "obj", "__pycache__", ".godot", "build", "dist", "obj", "worktrees"}
 MAX_SOURCE_BYTES = 2_000_000
 
 
@@ -28,8 +29,9 @@ def source_text(folder):
         raise ValueError(f"not a folder: {folder}")
     chunks = []
     for p in sorted(root.rglob("*")):
-        if (p.suffix.lower() in SOURCE_SUFFIXES and p.is_file()
-                and not SKIP & set(p.relative_to(root).parts)
+        parts = p.relative_to(root).parts
+        if (p.suffix.lower() in SOURCE_SUFFIXES and p.is_file() and not p.is_symlink()
+                and not SKIP & set(parts) and not any(x.startswith(".") for x in parts)
                 and p.name != "PLAYTEST.md" and p.stat().st_size <= MAX_SOURCE_BYTES):
             chunks.append(p.read_text(encoding="utf-8", errors="replace"))
     return "\n".join(chunks)
@@ -54,7 +56,8 @@ def cmd_scaffold(args):
 
 def cmd_validate(args):
     src = source_text(args.source) if args.source else None
-    _, issues = pt_parse.validate(read_playtest(args.file), src)
+    log = read_playtest(args.log) if args.log else None
+    _, issues = pt_parse.validate(read_playtest(args.file), src, log)
     errors = [i for i in issues if i.level == "ERROR"]
     warns = [i for i in issues if i.level == "WARN"]
     if args.json:
@@ -85,6 +88,7 @@ def build_parser():
     va = sub.add_parser("validate", help="check structure, IDs and evidence")
     va.add_argument("file")
     va.add_argument("--source", help="project folder; Log spans must appear in its files")
+    va.add_argument("--log", help="a real game or loader log; (game) spans must appear in it")
     va.add_argument("--strict", action="store_true", help="treat warnings as errors")
     va.add_argument("--json", action="store_true")
     va.set_defaults(func=cmd_validate)

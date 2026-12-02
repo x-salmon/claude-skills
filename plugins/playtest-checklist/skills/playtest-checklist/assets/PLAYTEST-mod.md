@@ -27,7 +27,8 @@ Check with: python <skill dir>/scripts/playtest.py validate PLAYTEST.md --source
 
 - [ ] Back up the save you will use: copy `{save path, written with %USERPROFILE% or C:\Users\player style}` to `{backup folder}`.
 - [ ] The installed copy is current: `{install path}` holds `{file}` from {build date}, and the version is {version}.
-- [ ] {Enable the mod / restart the game. Note the loader's log file: `{log path}`.}
+- [ ] {Enable the mod / restart the game. Note the loader's log file: `{log path}`, and that it is replaced on the next launch.}
+- [ ] {Options screen: every option's exact on-screen label and default, from the scaffold's config keys. Restore afterwards.}
 - [ ] {Debug access: console key, debug menu, launch option. Delete or undo afterwards.}
 - [ ] {Options to set for testing, with the default to restore afterwards.}
 - [ ] {Other mods: test with only this mod and its dependencies first.}
@@ -56,7 +57,8 @@ Where the docs and the code disagree. The tests follow the code.
   2. Open the loader's log file.
 - **Expect:** The log shows the mod loaded at version {version}, with no error lines naming the mod.
 - **Confirm:** Log file{, and the in-game mod list}.
-- **Log:** expect `{load line copied from the source or a real log}` · bad: `{failure line that names this mod}`
+- **Log:** expect `{load line copied from a real log}` (loader) · bad: `{failure line from the source that names this mod}`
+  <!-- A line printed by the game or loader is not in the source: copy it from a real log and add (game) or (loader). -->
 
 ### XX-02 · Existing save loads with the mod
 - [ ] **Result:** not run

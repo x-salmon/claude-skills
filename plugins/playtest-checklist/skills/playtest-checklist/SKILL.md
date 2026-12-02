@@ -32,9 +32,11 @@ Before writing any check, learn how this project is run: where its logs are, how
 python <skill dir>/scripts/playtest.py scaffold <project folder> --format md
 ```
 
-It reports the project kind and loader, manifest, debug commands and buttons, config keys, user-visible strings, log calls and load-line candidates (each with file and line), features listed in docs, recent commits, and known log locations. Treat it as a head start, not the whole picture.
+It reports the project kind and loader, manifests (package copies folded into one), screens and windows (XAML), debug commands and buttons, config keys (with the on-screen option name when the code names a localization key), user-visible strings (code, XAML, localization files, one language), log calls (a joined variable shows as `{…}`), load-line candidates, files and registry values the app touches, build scripts, features listed in docs, recent commits, and known log locations. Each has file and line. It skips dot folders (such as `.claude/worktrees`, which hold duplicate checkouts), tests, tools and other-language files. A NOTE line says when a list was cut; grep the project for the rest. Treat it as a head start, not the whole picture.
 
-References in `references/`: `unity-bepinex-melonloader.md`, `unreal.md`, `godot.md`, `minecraft-loaders.md`, `bethesda-skse.md`, `source-engine.md`, `stardew-smapi.md`, `rimworld.md`, and `manual-qa-technique.md` (how to design the checks; read it for any project). If the log location or load confirmation is still unknown after the reference and the project docs, ask the user. A script built on a wrong log path wastes a session.
+Loader detection covers BepInEx, MelonLoader, SMAPI, RimWorld, Forge, Fabric, SKSE, and mods whose entry class implements a loader interface (`IMod`, `IUserMod`, `IModApi`, `KSPAddon`) with or without an XML manifest. Desktop .NET apps are read from the `.csproj` (WPF, WinForms) and report no loader log; their proof is the screen, the app's data file, and Event Viewer.
+
+References in `references/`: `unity-bepinex-melonloader.md`, `unity-interface-loader.md`, `dotnet-desktop.md`, `unreal.md`, `godot.md`, `minecraft-loaders.md`, `bethesda-skse.md`, `source-engine.md`, `stardew-smapi.md`, `rimworld.md`, and `manual-qa-technique.md` (how to design the checks; read it for any project). If the log location or load confirmation is still unknown after the reference and the project docs, ask the user. A script built on a wrong log path wastes a session.
 
 ## Write mode
 
@@ -80,6 +82,9 @@ Use the block from the template (`assets/PLAYTEST-mod.md`, `PLAYTEST-game.md` or
 - **Expect**: something a person can see: exact text in quotes, numbers, and what must not happen. "Works correctly" is not an expectation.
 - **Confirm**: where to look (screen, menu, next-morning log, counter).
 - **Log**: backticked literal text. `expect` lines should appear; lines after `bad:` mean failure. `{...}` stands for variable parts. A `bad:` line must name this mod or app (its prefix, ID or keys); generic game lines appear for other reasons and report failures that never happened. Every span needs some fixed text.
+  - A line the **game or loader** prints (load line, "key not found" warnings) is not in the project source. Copy it from a real log and add `(game)` or `(loader)` right after the span: `` expect `Initialized: Lantern v1.2.0` (loader) ``. Validate skips the source check for these; pass `--log <real log>` to check them against that log. With no real log yet, say so in the Setup and tag it anyway; the first run confirms it.
+  - Code often builds a log line from pieces (`"[Tag] " + what + " failed: "`). Write the variable part as `{…}`, as scaffold shows it. Validate only warns when text is found as joined pieces.
+  - Apps with no log: leave out `Log:` and use Confirm (screen, the data file's contents, Event Viewer).
 
 ### 4. Save, validate, report
 
@@ -138,7 +143,7 @@ Reply briefly with counts, bugs (ID, severity, one line each) and the next check
 | Command | Does |
 |---|---|
 | `scaffold <folder> [--format json\|md] [--out FILE]` | Gathers project facts with file and line. Reads, never writes into the project. |
-| `validate <PLAYTEST.md> [--source DIR] [--strict] [--json]` | Checks structure, unique IDs, result lines, evidence on every PASS, FAIL linked to a bug, bug fields, status-line counts, quick-pass IDs, Log spans. Warns when there is no load, persistence or removal check. Exit 1 on errors. |
+| `validate <PLAYTEST.md> [--source DIR] [--log FILE] [--strict] [--json]` | Checks structure, unique IDs, result lines, evidence on every PASS, FAIL linked to a bug, bug fields, status-line counts, quick-pass IDs (the leading list only), Log spans (source, joined pieces, `(game)` tags). Warns when there is no load, persistence or removal check. Exit 1 on errors. |
 | `status <PLAYTEST.md> [--json]` | Counts pass, fail, blocked, skipped, not run; lists failed, blocked, stale, open bugs and what is left of the quick pass. |
 
 ## Optional pairings

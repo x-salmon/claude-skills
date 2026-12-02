@@ -15,7 +15,8 @@ WEAK_EVIDENCE = {"ok", "okay", "works", "worked", "fine", "good", "yes", "pass",
 SEVERITIES = ("Blocker", "Major", "Minor")
 BUG_STATUS = re.compile(r"^(Open|Fixed \(verified run \d+\)|Won't fix|Duplicate)", re.I)
 PLACEHOLDER = re.compile(r"\{(?:…|\.\.\.|[A-Za-z][A-Za-z ,/]{10,})\}")
-SPAN = re.compile(r"`([^`]+)`")
+SPAN = re.compile(r"`([^`]+)`(\s*\((?:game|loader)[^)]*\))?", re.I)
+QUOTED = re.compile(r'"[^"\n]*"|“[^”\n]*”|`[^`\n]*`')
 PLACEHOLDER_SPAN = re.compile(r"\{[^}]*\}")
 MIN_EVIDENCE_CHARS = 8
 MIN_LOG_PIECE = 3
@@ -149,7 +150,15 @@ def _scan_header(doc, line):
     if line.startswith("**Status:**") and not doc.status_line and not doc.tests:
         doc.status_line = line
     elif line.startswith("**Quick pass"):
-        doc.quick_pass = re.findall(ID_RE, line)
+        doc.quick_pass = _quick_pass_ids(line)
+
+
+def _quick_pass_ids(line):
+    """IDs in the leading list after the colon; prose after the list may mention other IDs."""
+    body = line.split(":**", 1)[-1]
+    lead = re.match(rf"\s*(?:{ID_RE}(?:\s*(?:,|and|&)\s*)?)+", body)
+    ids = re.findall(ID_RE, lead.group(0) if lead else body)
+    return list(dict.fromkeys(ids))
 
 
 def _scan_block(state, line, n):
@@ -179,13 +188,30 @@ def _scan_block(state, line, n):
 
 # ---------------------------------------------------------------- validate
 
+MIN_PREFIX, MIN_SUFFIX, MAX_GAP = 6, 4, 40
+
+
+def _assembled_from_source(piece, source_text):
+    """True when the piece is a longer prefix and suffix found in source with a short joined part
+    between them, as in "[Tag] " + what + " failed: ". Looser than an exact match, so it only warns."""
+    pre = next((n for n in range(len(piece), MIN_PREFIX - 1, -1) if piece[:n] in source_text), 0)
+    suf = next((n for n in range(len(piece), MIN_SUFFIX - 1, -1) if piece[-n:] in source_text), 0)
+    return bool(pre and suf and pre + suf >= len(piece) - MAX_GAP and pre < len(piece))
+
+
 def _log_pieces(span):
     return [p.strip() for p in PLACEHOLDER_SPAN.split(span) if len(p.strip()) >= MIN_LOG_PIECE]
 
 
-def _check_log(test, issues, source_text):
-    for span in SPAN.findall(test.fields.get("log", "")):
+def _check_log(test, issues, source_text, log_text=None):
+    for span, tag in SPAN.findall(test.fields.get("log", "")):
         pieces = _log_pieces(span)
+        if tag and pieces:
+            # Printed by the game or loader, so it is not in this project: it must come from a real log.
+            if log_text is not None and any(p not in log_text for p in pieces):
+                issues.append(Issue("WARN", test.line, test.id,
+                                    f"Game/loader line {span!r} not found in the log given with --log"))
+            continue
         if not pieces and PLACEHOLDER.search(span):
             issues.append(Issue("WARN", test.line, test.id, "Log span is still a template placeholder"))
         elif not pieces:
@@ -193,9 +219,16 @@ def _check_log(test, issues, source_text):
                                 f"Log span `{span}` has no fixed text; it would match every line"))
         elif source_text is not None:
             missing = [p for p in pieces if p not in source_text]
-            if missing:
+            joined = [p for p in missing if _assembled_from_source(p, source_text)]
+            if len(joined) < len(missing):
+                bad = next(p for p in missing if p not in joined)
                 issues.append(Issue("ERROR", test.line, test.id,
-                                    f"Log text {missing[0]!r} not found in source; never invent log lines"))
+                                    f"Log text {bad!r} not found in source; never invent log lines. "
+                                    "If the game or loader prints it, copy it from a real log and add (game) after the span"))
+            elif joined:
+                issues.append(Issue("WARN", test.line, test.id,
+                                    f"Log text {joined[0]!r} is assembled from pieces in source; "
+                                    "write the variable part as {…} or confirm it against a real log"))
 
 
 def _check_result(test, issues, bug_ids):
@@ -225,7 +258,7 @@ def _check_result(test, issues, bug_ids):
                 issues.append(Issue("ERROR", line, tid, f"{ref} is not in the Bugs section"))
 
 
-def _check_test(test, issues, bug_ids, source_text):
+def _check_test(test, issues, bug_ids, source_text, log_text=None):
     _check_result(test, issues, bug_ids)
     if test.status == "RETIRED":
         return
@@ -235,9 +268,10 @@ def _check_test(test, issues, bug_ids, source_text):
     if not test.fields.get("confirm") and not test.fields.get("log"):
         issues.append(Issue("WARN", test.line, test.id, "No Confirm or Log field: where is the proof?"))
     for name in ("setup", "do", "expect", "confirm"):
-        if PLACEHOLDER.search(test.fields.get(name, "")):
+        # {n} inside quoted on-screen text or a code span is a runtime value, not a template hole.
+        if PLACEHOLDER.search(QUOTED.sub("", test.fields.get(name, ""))):
             issues.append(Issue("WARN", test.line, test.id, f"'{name}' still holds a template placeholder"))
-    _check_log(test, issues, source_text)
+    _check_log(test, issues, source_text, log_text)
 
 
 def _check_bug(bug, issues, test_ids):
@@ -293,7 +327,7 @@ def _check_status_line(doc, issues):
                                 f"says {m.group(1)} {word} but the tests show {counts[key]}"))
 
 
-def validate(text, source_text=None):
+def validate(text, source_text=None, log_text=None):
     """Return (Doc, [Issue]). source_text enables the invented-log-line check."""
     doc = parse(text)
     issues = []
@@ -306,7 +340,7 @@ def validate(text, source_text=None):
         seen.setdefault(t.id, t.line)
     bug_ids = {b.id for b in doc.bugs}
     for t in doc.tests:
-        _check_test(t, issues, bug_ids, source_text)
+        _check_test(t, issues, bug_ids, source_text, log_text)
     for b in doc.bugs:
         _check_bug(b, issues, set(seen))
     _check_doc(doc, issues, set(seen))

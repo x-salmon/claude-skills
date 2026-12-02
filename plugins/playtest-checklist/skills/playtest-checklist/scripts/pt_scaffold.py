@@ -12,16 +12,20 @@ from pathlib import Path
 
 SKIP_DIRS = {".git", "node_modules", "bin", "obj", "__pycache__", ".godot", ".import",
              "Library", "Temp", "Binaries", "Intermediate", "build", "dist", ".venv",
-             "venv", ".gradle", "target", ".idea", ".vs", "fixtures"}
+             "venv", ".gradle", "target", ".idea", ".vs", "fixtures",
+             "worktrees", "TestResults", "packages"}
 SOURCE_EXT = {".cs", ".gd", ".cpp", ".h", ".java", ".kt", ".py", ".js", ".ts", ".lua",
               ".rs", ".go", ".psc", ".sp", ".c"}
 DOC_EXT = {".md", ".txt", ".rst"}
+BUILD_FILES = {"build.ps1", "build.cmd", "build.bat", "build.sh", "makefile", "install.ps1"}
 MAX_FILE_BYTES = 1_000_000
 MAX_FILES = 3000
-CAP = {"log_calls": 80, "strings": 60, "config_keys": 60, "debug_commands": 40, "features": 60}
+CAP = {"log_calls": 80, "strings": 150, "config_keys": 60, "debug_commands": 40, "features": 60,
+       "data_locations": 30}
+PER_FILE_STRINGS = 12  # one big catalogue must not use up the whole string budget
 
 LOG_CALL = re.compile(
-    r"(?:\b(?:Logger|logger|LOGGER|Log|MelonLogger|Monitor|Debug|logging|console)\.\w+"
+    r"(?:\b(?:Logger|logger|LOGGER|Log|MelonLogger|Monitor|Debug|logging|console|Trace)\.\w+"
     r"|\b(?:print|printerr|print_debug|push_error|push_warning|UE_LOG|LogInfo|LogWarning|LogError))"
     r"\s*\(")
 LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
@@ -31,15 +35,33 @@ CONFIG_PATTERNS = (
     re.compile(r'Config\.Bind(?:<[^>]+>)?\(\s*"([^"]*)"\s*,\s*"([^"]*)"\s*,\s*([^,)]+)'),
     re.compile(r'\.(?:define|defineInRange|comment)\w*\(\s*"([^"]+)"'),
     re.compile(r'get_setting\(\s*"([^"]+)"'),
+    # Loaders with a config object: config.Define("key", default, section, () => L("label_key"))
+    re.compile(r'\.Define\w*(?:<[^>]+>)?\(\s*"([^"]+)"\s*,\s*([^,()]+)'),
+    # Settings classes saved as JSON or XML: [DataMember(Name = "key")], [JsonProperty("key")]
+    re.compile(r'\[(?:DataMember\(\s*Name\s*=|JsonProperty\(|JsonPropertyName\(|XmlElement\()\s*"([^"]+)"'),
 )
+LABEL_KEY = re.compile(r'\bL\(\s*"([^"]+)"')
+DEBUG_CALL = re.compile(r'\bAddDebugFunction\w*\s*\(')
 DEBUG_PATTERNS = (
-    ("debug button", re.compile(r'AddDebugFunction\w*\(\s*"([^"]+)"')),
     ("command attribute", re.compile(r'\[(?:ConsoleCommand|Command|RegisterCommand)\w*\(\s*"([^"]+)"')),
     ("command registration", re.compile(r'(?:register|Register|add_command|AddCommand)\w*\(\s*"([^"]+)"')),
     ("SMAPI command", re.compile(r'ConsoleCommands\.Add\(\s*"([^"]+)"')),
     ("brigadier command", re.compile(r'\bliteral\(\s*"([^"]+)"')),
     ("input action", re.compile(r'is_action\w*\(\s*"((?:debug|cheat)\w*)"')),
 )
+# Text a person reads in WPF/WinForms/Unity code: menu headers, message boxes, tray tips.
+UI_CALL = re.compile(
+    r'(?:\b(?:Header|Title|Content|Text|ToolTip|ToolTipText|Caption|Label|Description)\s*=\s*'
+    r'|\b(?:MenuItem|ToolStripMenuItem|ToolStripButton|Button|Label|TextBlock|MessageBox\.Show|'
+    r'ShowTip|ShowProblem|ShowBalloonTip|AddChoice|AddNightLog|Notify|Toast|ShowMessage)\s*\(\s*)'
+    r'"((?:[^"\\\n]|\\.)*)"')
+XAML_ATTR = re.compile(
+    r'\b(Title|Content|Text|Header|ToolTip|Label|Watermark|PlaceholderText|Description|Caption|'
+    r'AutomationProperties\.Name)\s*=\s*"([^"{][^"]*)"')
+# Files and registry values an app reads or writes: the data a persistence check must inspect.
+DATA_LOCATION = re.compile(
+    r'"([^"\n]*(?:%[A-Za-z]+%|AppData|ProgramData|\\SOFTWARE\\|\bSOFTWARE/)[^"\n]*)"'
+    r'|"([\w\-. ]+\.(?:json|ini|cfg|db|sqlite|log|xml|dat|sav|save|es3))"')
 FEATURE_HEADS = re.compile(
     r"feature|what it does|highlights|changes|added|usage|how to play|gameplay|"
     r"roadmap|todo|controls|commands|changelog", re.I)
@@ -47,11 +69,26 @@ LOC_DIRS = {"loc", "lang", "i18n", "translations", "locale", "localization", "lo
 BEPINEX = re.compile(r'\[BepInPlugin\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"')
 BEPINEX_DEP = re.compile(r'\[BepInDependency\(\s*"([^"]+)"')
 MELON = re.compile(r'MelonInfo\(\s*typeof\(\w+\)\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"')
+# Mod loaders that need no attribute: the entry class implements an interface.
+CS_ENTRY_MARKERS = (
+    ("imod", re.compile(r'\bclass\s+(\w+)\s*:[^{;]*\bIMod\b')),
+    ("iusermod", re.compile(r'\bclass\s+(\w+)\s*:[^{;]*\bIUserMod\b')),
+    ("modapi", re.compile(r'\bclass\s+(\w+)\s*:[^{;]*\bIModApi\b')),
+    ("ksp", re.compile(r'\[KSPAddon\(')),
+    ("bepinex", re.compile(r'\bclass\s+(\w+)\s*:[^{;]*\bBaseUnityPlugin\b')),
+    ("melonloader", re.compile(r'\bclass\s+(\w+)\s*:[^{;]*\bMelonMod\b')),
+)
 
-MOD_LOADERS = {"bepinex", "melonloader", "forge", "neoforge", "fabric", "smapi", "rimworld", "skse"}
+MOD_LOADERS = ("bepinex", "melonloader", "imod", "iusermod", "modapi", "ksp", "smapi", "rimworld",
+               "fabric", "neoforge", "forge")
 KNOWN_LOGS = {
     "bepinex": ["BepInEx/LogOutput.log (game folder)", "Player.log (Unity)"],
     "melonloader": ["MelonLoader/Latest.log (game folder)"],
+    "imod": ["Player.log under the game's LocalLow folder (the loader prints its own load lines "
+             "there; copy them from a real log)"],
+    "iusermod": ["output_log.txt or Player.log under the game's folder"],
+    "modapi": ["output_log_*.txt under the game's _Data folder"],
+    "ksp": ["KSP.log in the game folder"],
     "forge": ["logs/latest.log", "logs/debug.log"],
     "neoforge": ["logs/latest.log", "logs/debug.log"],
     "fabric": ["logs/latest.log"],
@@ -61,6 +98,12 @@ KNOWN_LOGS = {
     "godot": ["user://logs/godot.log (if file logging is enabled)"],
     "unreal": ["<Project>/Saved/Logs/<Project>.log"],
     "unity": ["Player.log under the game's LocalLow folder"],
+    "wpf": ["Often no log file: check the data_locations below, and Windows Event Viewer > "
+            "Windows Logs > Application for crashes"],
+    "winforms": ["Often no log file: check the data_locations below, and Windows Event Viewer > "
+                 "Windows Logs > Application for crashes"],
+    "dotnet": ["Console output or a file the app writes (see data_locations); crashes show in "
+               "Windows Event Viewer > Application"],
 }
 
 
@@ -80,7 +123,8 @@ def walk(root):
     files = []
     root_real = Path(root).resolve()
     for cur, dirs, names in os.walk(root):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS
+        # Dot folders hold tool state and, under .claude/worktrees, whole duplicate checkouts.
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")
                          and not (Path(cur) / d).is_symlink())
         for name in sorted(names):
             p = Path(cur) / name
@@ -121,16 +165,55 @@ def _json_manifest(path, text):
     return None
 
 
-def _about_xml(text):
+def _safe_xml(text):
     if "<!DOCTYPE" in text or "<!ENTITY" in text:
         return None  # refuse entity tricks in untrusted project files
     try:
-        root = ET.fromstring(text)
+        return ET.fromstring(text.lstrip("﻿"))
     except ET.ParseError:
+        return None
+
+
+def _about_xml(text):
+    root = _safe_xml(text)
+    if root is None:
         return None
     data = {tag: (root.findtext(tag) or "").strip() for tag in ("name", "packageId", "author")}
     data["supportedVersions"] = [li.text for li in root.findall("./supportedVersions/li")]
     return "rimworld", data
+
+
+def _mod_manifest_xml(text):
+    """A <Manifest> with ID and ModVersion: the package manifest of a game's own mod loader."""
+    root = _safe_xml(text)
+    if root is None or root.tag != "Manifest" or root.find("ModVersion") is None:
+        return None
+    one = lambda tag: (root.findtext(tag) or "").strip()  # noqa: E731
+    return "imod", {
+        "id": one("ID"), "name": one("Name"), "author": one("Author"), "version": one("ModVersion"),
+        "gameVersions": [v.text for v in root.findall("./GameVersions/Version")],
+        "prerequisites": [(e.text or "").strip() for e in root.findall("./Prerequisites/*")],
+        "assemblies": [(e.text or "").strip() for e in root.findall("./Assemblies/Assembly")],
+        "capabilities": [(e.text or "").strip() for e in root.findall("./Capabilities/*")],
+    }
+
+
+def _csproj(text):
+    root = _safe_xml(text)
+    if root is None:
+        return None
+    props = {}
+    for group in root.iter("PropertyGroup"):
+        for child in group:
+            if child.text and child.tag not in props:
+                props[child.tag] = child.text.strip()
+    flag = lambda k: props.get(k, "").lower() == "true"  # noqa: E731
+    return "dotnet", {
+        "assembly": props.get("AssemblyName"), "version": props.get("Version") or props.get("ModVersion"),
+        "product": props.get("Product"), "target": props.get("TargetFramework") or props.get("TargetFrameworks"),
+        "output": props.get("OutputType"), "wpf": flag("UseWPF"), "winforms": flag("UseWindowsForms"),
+        "startup": props.get("StartupObject"),
+    }
 
 
 def _toml_mod(text):
@@ -161,33 +244,47 @@ def _toml_name_version(path, text):
     return path.name, data
 
 
+def _file_manifest(p):
+    """Return (kind, data) for one file, or None."""
+    name = p.name
+    if name in ("manifest.json", "fabric.mod.json", "package.json"):
+        return _json_manifest(p, read(p))
+    if name == "About.xml" and p.parent.name == "About":
+        return _about_xml(read(p))
+    if name.lower() == "manifest.xml":
+        return _mod_manifest_xml(read(p))
+    if name in ("mods.toml", "neoforge.mods.toml"):
+        return ("neoforge" if name.startswith("neoforge") else "forge"), _toml_mod(read(p))
+    if name == "project.godot":
+        return _godot_project(read(p))
+    if name in ("pyproject.toml", "Cargo.toml"):
+        return _toml_name_version(p, read(p))
+    if p.suffix == ".csproj":
+        return _csproj(read(p))
+    if p.suffix in (".uproject", ".uplugin"):
+        data = json.loads(read(p))
+        return "unreal", {k: data.get(k) for k in ("EngineAssociation", "FriendlyName", "VersionName")}
+    if p.suffix == ".cs":
+        return _cs_attributes(read(p))
+    return None
+
+
 def detect_manifests(root, files):
-    found = []
+    found, seen = [], {}
     for p in files:
-        name, text = p.name, None
         try:
-            if name in ("manifest.json", "fabric.mod.json", "package.json"):
-                text = read(p)
-                res = _json_manifest(p, text)
-            elif name == "About.xml" and p.parent.name == "About":
-                res = _about_xml(read(p))
-            elif name in ("mods.toml", "neoforge.mods.toml"):
-                res = ("neoforge" if name.startswith("neoforge") else "forge"), _toml_mod(read(p))
-            elif name == "project.godot":
-                res = _godot_project(read(p))
-            elif name in ("pyproject.toml", "Cargo.toml"):
-                res = _toml_name_version(p, read(p))
-            elif p.suffix in (".uproject", ".uplugin"):
-                data = json.loads(read(p))
-                res = "unreal", {k: data.get(k) for k in ("EngineAssociation", "FriendlyName", "VersionName")}
-            elif p.suffix == ".cs":
-                res = _cs_attributes(read(p))
-            else:
-                continue
+            res = _file_manifest(p)
         except (ValueError, OSError):
             continue
-        if res:
-            found.append({"file": rel(p, root), "kind": res[0], "data": res[1]})
+        if not res:
+            continue
+        key = (res[0], json.dumps(res[1], sort_keys=True, default=str))
+        if key in seen:  # the same manifest copied into a package folder
+            seen[key].setdefault("also_in", []).append(rel(p, root))
+            continue
+        entry = {"file": rel(p, root), "kind": res[0], "data": res[1]}
+        seen[key] = entry
+        found.append(entry)
     return found
 
 
@@ -199,13 +296,17 @@ def _cs_attributes(text):
     m = MELON.search(text)
     if m:
         return "melonloader", {"name": m.group(1), "version": m.group(2), "author": m.group(3)}
+    for kind, rx in CS_ENTRY_MARKERS:
+        m = rx.search(text)
+        if m:
+            return kind, {"entry_class": m.group(1) if m.groups() else None}
     return None
 
 
 def classify(root, files, manifests):
     kinds = {m["kind"] for m in manifests}
     exts = {p.suffix.lower() for p in files}
-    for loader in ("bepinex", "melonloader", "smapi", "rimworld", "fabric", "neoforge", "forge"):
+    for loader in MOD_LOADERS:
         if loader in kinds:
             return "mod", loader
     if exts & {".esp", ".esm", ".esl"} or (exts & {".psc"}):
@@ -216,6 +317,13 @@ def classify(root, files, manifests):
         return "game", "unreal"
     if (root / "ProjectSettings" / "ProjectVersion.txt").exists():
         return "game", "unity"
+    projects = [m["data"] for m in manifests if m["kind"] == "dotnet"]
+    if any(d.get("wpf") for d in projects) or ".xaml" in exts:
+        return "app", "wpf"
+    if any(d.get("winforms") for d in projects):
+        return "app", "winforms"
+    if projects:
+        return "app", "dotnet"
     return "app", "none"
 
 
@@ -226,11 +334,85 @@ def _is_comment(line):
     return s.startswith(("//", "#", "*", "/*", "--"))
 
 
+def _split_args(text):
+    """Split call arguments at top-level commas; stops at the closing parenthesis."""
+    parts, depth, cur, quote, i = [], 0, [], False, 0
+    while i < len(text):
+        ch = text[i]
+        if quote:
+            cur.append(ch)
+            if ch == "\\" and i + 1 < len(text):
+                cur.append(text[i + 1])
+                i += 1
+            elif ch == '"':
+                quote = False
+        elif ch == '"':
+            quote = True
+            cur.append(ch)
+        elif ch in "([{":
+            depth += 1
+            cur.append(ch)
+        elif ch in ")]}":
+            if depth == 0:
+                break
+            depth -= 1
+            cur.append(ch)
+        elif ch == "," and depth == 0:
+            parts.append("".join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+        i += 1
+    parts.append("".join(cur))
+    return parts
+
+
+def joined_text(rest):
+    """Text of the first string in `rest`, following + concatenation. Other parts become {…}."""
+    m = LITERAL.search(rest)
+    if not m:
+        return None
+    out, pos = [m.group(1)], m.end()
+    while True:
+        tail = rest[pos:]
+        plus = re.match(r"\s*\+\s*", tail)
+        if not plus:
+            break
+        pos += plus.end()
+        lit = LITERAL.match(rest, pos)
+        if lit:
+            out.append(lit.group(1))
+            pos = lit.end()
+            continue
+        # An expression: skip to the next top-level + , or ) and show it as a placeholder.
+        depth, i = 0, pos
+        while i < len(rest):
+            ch = rest[i]
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif ch in "+," and depth == 0:
+                break
+            i += 1
+        if i == pos:
+            break
+        out.append("{…}")
+        pos = i
+    return "".join(out)
+
+
 def scan_source(root, files):
-    out = {k: [] for k in ("log_calls", "strings", "config_keys", "debug_commands")}
+    out = {k: [] for k in ("log_calls", "strings", "ui_strings", "config_keys", "debug_commands",
+                           "data_locations")}
+    has_cs = any(p.suffix.lower() == ".cs" for p in files)
     for p in files:
         if p.suffix.lower() not in SOURCE_EXT:
             continue
+        if has_cs and p.suffix.lower() == ".py":
+            continue  # build and art tooling next to a C# project, not part of what runs
         for n, line in enumerate(read(p).splitlines(), 1):
             where = {"file": rel(p, root), "line": n}
             _scan_line(line, where, out)
@@ -241,19 +423,56 @@ def _scan_line(line, where, out):
     if _is_comment(line):
         return
     log = LOG_CALL.search(line)
-    lit = LITERAL.search(line[log.end():]) if log else None
-    if lit:
-        out["log_calls"].append({**where, "text": lit.group(1)})
+    text = joined_text(line[log.end():]) if log else None
+    if text is not None:
+        out["log_calls"].append({**where, "text": text})
     elif not log:
+        _scan_strings(line, where, out)
+    for rx in CONFIG_PATTERNS:
+        m = rx.search(line)
+        if m:
+            out["config_keys"].append(_config_entry(rx, m, line, where))
+    _scan_debug(line, where, out)
+
+
+NON_SHIPPED_DIRS = {"tests", "test", "tools", "balance", "art", "mockups"}
+
+
+def _scan_strings(line, where, out):
+    parts = set(where["file"].lower().split("/")[:-1])
+    if parts & NON_SHIPPED_DIRS or "Guard(" in line:
+        return  # test data, tooling and internal guard labels are not what a player reads
+    ui = UI_CALL.search(line)
+    if ui and ui.group(1).strip():
+        out["ui_strings"].append({**where, "text": ui.group(1)})
+    else:
         for m in LITERAL.finditer(line):
             s = m.group(1)
             if 8 <= len(s) <= 120 and TWO_WORDS.search(s) and not s.startswith(("/", "http")):
                 out["strings"].append({**where, "text": s})
-    for rx in CONFIG_PATTERNS:
-        m = rx.search(line)
-        if m:
-            out["config_keys"].append({**where, "key": "/".join(m.groups()[:2]) if rx is CONFIG_PATTERNS[0] else m.group(1),
-                                       "default": m.group(3).strip() if rx is CONFIG_PATTERNS[0] else None})
+    for m in DATA_LOCATION.finditer(line):
+        out["data_locations"].append({**where, "text": m.group(1) or m.group(2)})
+
+
+def _config_entry(rx, m, line, where):
+    first = rx is CONFIG_PATTERNS[0]
+    entry = {**where, "key": "/".join(m.groups()[:2]) if first else m.group(1),
+             "default": m.group(3).strip() if first else None}
+    if rx is CONFIG_PATTERNS[3]:
+        entry["default"] = m.group(2).strip()
+        label = LABEL_KEY.search(line)
+        entry["label_key"] = label.group(1) if label else None
+    return entry
+
+
+def _scan_debug(line, where, out):
+    call = DEBUG_CALL.search(line)
+    if call:
+        # AddDebugFunction(id, category, "label", action): the label is the last literal before the action.
+        args = _split_args(line[call.end():])
+        labels = [m.group(1) for a in args for m in [re.fullmatch(r'\s*"((?:[^"\\]|\\.)*)"\s*', a)] if m]
+        if labels:
+            out["debug_commands"].append({**where, "command": labels[-1], "via": "debug button"})
     for via, rx in DEBUG_PATTERNS:
         m = rx.search(line)
         if m:
@@ -286,28 +505,101 @@ def scan_config_files(root, files):
     return keys
 
 
+def _is_other_language(name, siblings):
+    """A de.csv or fr_FR.json beside an en file adds nothing to an English test plan."""
+    if re.match(r"en([_-][A-Za-z]+)?\.", name, re.I):
+        return False
+    return bool(re.match(r"[a-z]{2}([_-][A-Za-z]+)?\.", name, re.I)) and any(
+        re.match(r"en([_-][A-Za-z]+)?\.", s, re.I) for s in siblings)
+
+
+def _json_line(lines, key):
+    needle = f'"{key}"'
+    return next((n for n, ln in enumerate(lines, 1) if needle in ln), 0)
+
+
 def scan_localization(root, files):
     strings = []
+    names_by_dir = {}
+    for p in files:
+        names_by_dir.setdefault(p.parent, []).append(p.name)
     for p in files:
         in_loc = LOC_DIRS & {part.lower() for part in p.relative_to(root).parts[:-1]}
         if not (in_loc or re.match(r"en([_-][a-z]+)?\.", p.name, re.I)):
             continue
-        if p.suffix == ".json":
-            try:
-                data = json.loads(read(p))
-            except ValueError:
-                continue
-            pairs = [(k, v) for k, v in data.items() if isinstance(v, str)] if isinstance(data, dict) else []
-        elif p.suffix in (".csv", ".lang", ".properties"):
-            pairs = []
-            for line in read(p).splitlines():
-                parts = re.split(r"[,=]", line, maxsplit=1)
-                if len(parts) == 2:
-                    pairs.append((parts[0].strip(), parts[1].strip().strip('"')))
-        else:
+        if _is_other_language(p.name, names_by_dir[p.parent]):
             continue
-        strings += [{"file": rel(p, root), "line": 0, "key": k, "text": v} for k, v in pairs]
+        strings += _loc_pairs(root, p)
     return strings
+
+
+def _loc_pairs(root, p):
+    text, name = read(p), rel(p, root)
+    lines = text.splitlines()
+    if p.suffix == ".json":
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return []
+        items = data.items() if isinstance(data, dict) else []
+        return [{"file": name, "line": _json_line(lines, k), "key": k, "text": v}
+                for k, v in items if isinstance(v, str)]
+    if p.suffix == ".resx":
+        root_el = _safe_xml(text)
+        if root_el is None:
+            return []
+        return [{"file": name, "line": 0, "key": d.get("name"), "text": (d.findtext("value") or "").strip()}
+                for d in root_el.findall("data") if d.findtext("value")]
+    if p.suffix in (".csv", ".lang", ".properties"):
+        pairs = []
+        for n, line in enumerate(lines, 1):
+            if line.lstrip().startswith(("#", ";", "//")):
+                continue
+            parts = re.split(r"[,=]", line, maxsplit=1)
+            if len(parts) == 2:
+                pairs.append({"file": name, "line": n, "key": parts[0].strip(),
+                              "text": parts[1].strip().strip('"')})
+        return pairs
+    return []
+
+
+def scan_markup(root, files):
+    """Strings and screens from XAML. Returns (strings, screens)."""
+    strings, screens = [], []
+    for p in files:
+        if p.suffix.lower() != ".xaml":
+            continue
+        name = rel(p, root)
+        text = read(p)
+        for n, line in enumerate(text.splitlines(), 1):
+            for m in XAML_ATTR.finditer(line):
+                strings.append({"file": name, "line": n, "key": m.group(1), "text": m.group(2)})
+        cls = re.search(r'x:Class="([^"]+)"', text)
+        if cls and re.search(r"<(?:Window|Page|UserControl|NavigationWindow)\b", text):
+            title = re.search(r'<Window\b[^>]*?\bTitle="([^"]*)"', text, re.S)
+            screens.append({"file": name, "class": cls.group(1), "title": title.group(1) if title else None})
+    return strings, screens
+
+
+def _dedupe(items, keys):
+    seen, out = set(), []
+    for item in items:
+        sig = tuple(item.get(k) for k in keys)
+        if sig not in seen:
+            seen.add(sig)
+            out.append(item)
+    return out
+
+
+def _spread(items, per_file, cap):
+    """Take items in order, at most per_file from each file, up to cap. Returns (kept, total)."""
+    counts, kept = {}, []
+    for item in items:
+        n = counts.get(item["file"], 0)
+        if n < per_file and len(kept) < cap:
+            kept.append(item)
+            counts[item["file"]] = n + 1
+    return kept, len(items)
 
 
 def scan_docs(root, files):
@@ -328,7 +620,7 @@ def scan_docs(root, files):
                 fallback.append(item)
                 if FEATURE_HEADS.search(section):
                     featured.append(item)
-    return featured or fallback[:CAP["features"]]
+    return _dedupe(featured or fallback, ("text",))[:CAP["features"]]
 
 
 def recent_commits(root, limit):
@@ -348,6 +640,15 @@ def recent_commits(root, limit):
 
 # -------------------------------------------------------------- top level
 
+def _resolve_labels(config, loc_strings):
+    """Attach the on-screen option name when a config entry names its localization key."""
+    by_key = {s["key"]: s["text"] for s in loc_strings if s.get("key")}
+    for c in config:
+        key = c.pop("label_key", None)
+        if key and key in by_key:
+            c["label"] = by_key[key]
+
+
 def scaffold(folder, max_commits=15):
     root = Path(folder).resolve()
     if not root.is_dir():
@@ -356,8 +657,13 @@ def scaffold(folder, max_commits=15):
     manifests = detect_manifests(root, files)
     kind, loader = classify(root, files, manifests)
     src = scan_source(root, files)
-    config = src["config_keys"] + scan_config_files(root, files)
-    strings = scan_localization(root, files) + src["strings"]
+    loc = _dedupe(scan_localization(root, files), ("key", "text"))
+    xaml_strings, screens = scan_markup(root, files)
+    config = _dedupe(src["config_keys"] + scan_config_files(root, files), ("file", "key", "default"))
+    _resolve_labels(config, loc)
+    strings = _dedupe(src["ui_strings"] + xaml_strings + loc + src["strings"], ("text",))
+    strings, strings_total = _spread(strings, PER_FILE_STRINGS * 4 if loc else PER_FILE_STRINGS,
+                                     CAP["strings"])
     facts = {
         "project": root.name,
         "kind": kind,
@@ -365,17 +671,25 @@ def scaffold(folder, max_commits=15):
         "template": f"PLAYTEST-{kind}.md",
         "existing_playtest": (root / "PLAYTEST.md").exists(),
         "manifests": manifests,
-        "debug_commands": src["debug_commands"],
+        "screens": screens,
+        "debug_commands": _dedupe(src["debug_commands"], ("command",)),
         "config_keys": config,
         "user_visible_strings": strings,
-        "log_calls": src["log_calls"],
+        "log_calls": _dedupe(src["log_calls"], ("text",)),
         "load_line_candidates": [c for c in src["log_calls"] if LOAD_HINT.search(c["text"])],
+        "data_locations": _dedupe(src["data_locations"], ("text",)),
+        "build_files": [rel(p, root) for p in files if p.name.lower() in BUILD_FILES],
         "features_from_docs": scan_docs(root, files),
         "recent_commits": recent_commits(root, max_commits),
         "known_log_locations": KNOWN_LOGS.get(loader, []),
+        "truncated": {},
     }
+    if strings_total > len(strings):
+        facts["truncated"]["user_visible_strings"] = strings_total
     for key, cap in CAP.items():
         name = {"strings": "user_visible_strings", "features": "features_from_docs"}.get(key, key)
+        if len(facts[name]) > cap:
+            facts["truncated"][name] = len(facts[name])
         facts[name] = facts[name][:cap]
     return facts
 
@@ -384,18 +698,31 @@ def render_markdown(facts):
     lines = [f"# Facts for {facts['project']}", "",
              f"- Kind: {facts['kind']} (loader: {facts['loader']}); template: assets/{facts['template']}",
              f"- Existing PLAYTEST.md: {'yes, read it first' if facts['existing_playtest'] else 'no'}"]
+
+    def config_line(c):
+        label = f" shown as \"{c['label']}\"" if c.get("label") else ""
+        default = f" default {c['default']}" if c.get("default") is not None else ""
+        return f"`{c['key']}`{default}{label} ({c['file']}:{c['line']})"
+
     sections = (
-        ("Manifests", "manifests", lambda m: f"{m['file']} [{m['kind']}] {json.dumps(m['data'])}"),
+        ("Manifests", "manifests", lambda m: f"{m['file']} [{m['kind']}] {json.dumps(m['data'])}"
+         + (f" (also in {', '.join(m['also_in'])})" if m.get("also_in") else "")),
+        ("Screens and windows", "screens", lambda s: f"{s['class']} title {s['title']!r} ({s['file']})"),
         ("Debug commands", "debug_commands", lambda d: f"`{d['command']}` ({d['via']}) {d['file']}:{d['line']}"),
-        ("Config keys", "config_keys", lambda c: f"`{c['key']}` default {c['default']} ({c['file']}:{c['line']})"),
+        ("Config keys", "config_keys", config_line),
         ("Load line candidates (from source)", "load_line_candidates", lambda c: f"`{c['text']}` {c['file']}:{c['line']}"),
-        ("Log calls (from source)", "log_calls", lambda c: f"`{c['text']}` {c['file']}:{c['line']}"),
-        ("User-visible strings", "user_visible_strings", lambda s: f"\"{s['text']}\" {s['file']}:{s['line']}"),
+        ("Log calls (from source; {…} marks a joined variable)", "log_calls", lambda c: f"`{c['text']}` {c['file']}:{c['line']}"),
+        ("Files and registry values the app touches", "data_locations", lambda d: f"`{d['text']}` {d['file']}:{d['line']}"),
+        ("User-visible strings", "user_visible_strings",
+         lambda s: (f"[{s['key']}] " if s.get("key") else "") + f"\"{s['text']}\" {s['file']}:{s['line']}"),
         ("Features from docs", "features_from_docs", lambda f: f"{f['text']} ({f['file']}:{f['line']})"),
+        ("Build and install scripts", "build_files", str),
         ("Recent commits", "recent_commits", lambda c: f"{c['hash']} {c['date']} {c['subject']}"),
         ("Known log locations (verify on the machine)", "known_log_locations", str),
     )
     for title, key, fmt in sections:
         if facts[key]:
             lines += ["", f"## {title}"] + [f"- {fmt(x)}" for x in facts[key]]
+    for name, total in facts.get("truncated", {}).items():
+        lines.append(f"- NOTE: {name} shows {len(facts[name])} of {total}; grep the project for the rest")
     return "\n".join(lines) + "\n"
